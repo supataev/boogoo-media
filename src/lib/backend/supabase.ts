@@ -23,6 +23,11 @@ export function createSupabaseBackend(url: string, publishableKey: string): Back
 
   // A full-page redirect (never a popup): popups open in a separate Safari view on iOS.
   const oauth = async (provider: 'google' | 'apple') => {
+    // Check first: if the provider is off, Supabase shows a bare JSON error page, which is a
+    // dead end inside a home-screen app (no back button). Better to stay here and say so.
+    const settings = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: publishableKey } })
+      .then((r) => r.json()).catch(() => null)
+    if (settings && !settings.external?.[provider]) throw new Error(`${provider === 'google' ? 'Google' : 'Apple'} sign-in is not set up yet`)
     const { error } = await sb.auth.signInWithOAuth({
       provider,
       options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(location.pathname)}` },
