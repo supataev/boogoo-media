@@ -8,12 +8,12 @@ select case when count(*) = 2 then 'PASS profiles created by trigger' else 'FAIL
 create temp table t(today bigint, today_opt bigint, other_opt bigint, past bigint, past_opt bigint, future bigint);
 grant all on t to anon, authenticated;
 insert into t select
-  (select id from polls where publish_on = app_today()),
-  (select min(o.id) from poll_options o join polls p on p.id=o.poll_id where p.publish_on = app_today()),
-  (select min(o.id) from poll_options o join polls p on p.id=o.poll_id where p.publish_on = app_today()-1),
-  (select id from polls where publish_on = app_today()-3),
-  (select min(o.id) from poll_options o join polls p on p.id=o.poll_id where p.publish_on = app_today()-3),
-  (select id from polls where publish_on = app_today()+1);
+  (select id from polls where publish_on = private.app_today()),
+  (select min(o.id) from poll_options o join polls p on p.id=o.poll_id where p.publish_on = private.app_today()),
+  (select min(o.id) from poll_options o join polls p on p.id=o.poll_id where p.publish_on = private.app_today()-1),
+  (select id from polls where publish_on = private.app_today()-3),
+  (select min(o.id) from poll_options o join polls p on p.id=o.poll_id where p.publish_on = private.app_today()-3),
+  (select id from polls where publish_on = private.app_today()+1);
 
 -- anon
 set role anon; select set_config('request.jwt.claim.sub', '', false);

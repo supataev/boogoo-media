@@ -4,9 +4,14 @@
 
 create extension if not exists pgcrypto with schema extensions;
 
+-- Helpers used inside RLS policies live in `private`, which the Supabase API does not expose,
+-- so they can't be called as /rpc endpoints. The API roles may still execute them (policies need that).
+create schema if not exists private;
+grant usage on schema private to anon, authenticated;
+
 -- "Today" is the date in Bishkek. One place to change it.
-create or replace function public.app_today() returns date
-language sql stable as $$ select (now() at time zone 'Asia/Bishkek')::date $$;
+create or replace function private.app_today() returns date
+language sql stable set search_path = '' as $$ select (now() at time zone 'Asia/Bishkek')::date $$;
 
 ------------------------------------------------------------------ profiles
 create table public.profiles (
@@ -18,9 +23,9 @@ create table public.profiles (
 alter table public.profiles enable row level security;
 
 create policy "profiles: read own" on public.profiles
-  for select to authenticated using (id = auth.uid());
+  for select to authenticated using (id = (select auth.uid()));
 create policy "profiles: update own" on public.profiles
-  for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+  for update to authenticated using (id = (select auth.uid())) with check (id = (select auth.uid()));
 
 -- Create a profile when someone signs up (Google gives name + picture).
 create or replace function public.handle_new_user() returns trigger
@@ -54,6 +59,7 @@ create table public.user_roles (
   granted_by uuid references auth.users (id) on delete set null,
   granted_at timestamptz not null default now()
 );
+create index user_roles_granted_by_idx on public.user_roles (granted_by);
 alter table public.user_roles enable row level security;
 
 -- Every change of role, for the admin dashboard's history. Written only by set_user_role().
@@ -65,24 +71,27 @@ create table public.role_changes (
   changed_by uuid references auth.users (id) on delete set null,
   changed_at timestamptz not null default now()
 );
+create index role_changes_user_idx on public.role_changes (user_id);
+create index role_changes_changed_by_idx on public.role_changes (changed_by);
 alter table public.role_changes enable row level security;
 
 create or replace function public.my_role() returns public.app_role
 language sql stable security definer set search_path = '' as $$
   select coalesce((select role from public.user_roles where user_id = auth.uid()), 'user'::public.app_role)
 $$;
-create or replace function public.has_role(min_role public.app_role) returns boolean
+create or replace function private.has_role(min_role public.app_role) returns boolean
 language sql stable security definer set search_path = '' as $$ select public.my_role() >= min_role $$;
-create or replace function public.is_admin() returns boolean
-language sql stable as $$ select public.has_role('admin') $$;
+create or replace function private.is_admin() returns boolean
+language sql stable set search_path = '' as $$ select private.has_role('admin') $$;
+revoke execute on function public.my_role() from public, anon;
+grant  execute on function public.my_role() to authenticated;
 
 -- You can read your own role; admins and the owner can read everyone's (for the dashboard).
 create policy "roles: read own or staff" on public.user_roles
-  for select to authenticated using (user_id = auth.uid() or public.has_role('admin'));
+  for select to authenticated using (user_id = (select auth.uid()) or (select private.has_role('admin')));
 create policy "role history: staff" on public.role_changes
-  for select to authenticated using (public.has_role('admin'));
+  for select to authenticated using ((select private.has_role('admin')));
 -- No insert/update/delete policies: roles change only through set_user_role().
-grant select on public.user_roles, public.role_changes to authenticated;
 
 -- Change someone's role. Rules:
 --  * only admins and the owner may call it;
@@ -138,14 +147,15 @@ create table public.votes (
   primary key (poll_id, user_id),                                -- ONE vote per user per poll
   foreign key (poll_id, option_id) references public.poll_options (poll_id, id)  -- option must belong to the poll
 );
-create index votes_option_idx on public.votes (option_id);
+create index votes_user_idx on public.votes (user_id);
+create index votes_poll_option_idx on public.votes (poll_id, option_id);
 
 alter table public.polls        enable row level security;
 alter table public.poll_options enable row level security;
 alter table public.votes        enable row level security;
 
 -- When does a poll stop accepting votes? Its closes_at, or else the start of the next poll's day.
-create or replace function public.poll_closes_at(p public.polls) returns timestamptz
+create or replace function private.poll_closes_at(p public.polls) returns timestamptz
 language sql stable security definer set search_path = '' as $$
   select coalesce(
     p.closes_at,
@@ -154,45 +164,59 @@ language sql stable security definer set search_path = '' as $$
   )
 $$;
 
-create or replace function public.poll_is_open(pid bigint) returns boolean
+create or replace function private.poll_is_open(pid bigint) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from public.polls p
      where p.id = pid
-       and p.publish_on <= public.app_today()
-       and (public.poll_closes_at(p) is null or now() < public.poll_closes_at(p))
+       and p.publish_on <= private.app_today()
+       and (private.poll_closes_at(p) is null or now() < private.poll_closes_at(p))
   )
 $$;
 
 -- Polls: everyone sees published ones; future ones stay hidden. Admins see and write all.
 create policy "polls: read published" on public.polls
-  for select to anon, authenticated using (publish_on <= public.app_today() or public.is_admin());
-create policy "polls: admin write" on public.polls
-  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+  for select to anon, authenticated using (publish_on <= (select private.app_today()) or (select private.is_admin()));
+create policy "polls: admin insert" on public.polls
+  for insert to authenticated with check ((select private.is_admin()));
+create policy "polls: admin update" on public.polls
+  for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "polls: admin delete" on public.polls
+  for delete to authenticated using ((select private.is_admin()));
 
 create policy "options: read published" on public.poll_options
   for select to anon, authenticated using (
     exists (select 1 from public.polls p where p.id = poll_id
-             and (p.publish_on <= public.app_today() or public.is_admin())));
-create policy "options: admin write" on public.poll_options
-  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+             and (p.publish_on <= (select private.app_today()) or (select private.is_admin()))));
+create policy "options: admin insert" on public.poll_options
+  for insert to authenticated with check ((select private.is_admin()));
+create policy "options: admin update" on public.poll_options
+  for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+create policy "options: admin delete" on public.poll_options
+  for delete to authenticated using ((select private.is_admin()));
 
 -- Votes: insert your own, only while the poll is open. Read only your own. No update, no delete.
 create policy "votes: insert own while open" on public.votes
   for insert to authenticated
-  with check (user_id = auth.uid() and public.poll_is_open(poll_id));
+  with check (user_id = (select auth.uid()) and private.poll_is_open(poll_id));
 create policy "votes: read own" on public.votes
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = (select auth.uid()));
 
-revoke update, delete, truncate on public.votes from anon, authenticated;
-revoke insert on public.votes from anon;
--- Only these columns may be sent; created_at is always the server's time.
-revoke insert on public.votes from authenticated;
-grant  insert (poll_id, option_id) on public.votes to authenticated;
-grant  select on public.votes to authenticated;
+revoke execute on all functions in schema private from public;
+grant  execute on all functions in schema private to anon, authenticated;
+
+------------------------------------------------------------------ table grants
+-- Supabase grants every new public table to anon/authenticated by default. Start from nothing
+-- and grant only what the app uses; RLS then decides which rows.
+revoke all on public.profiles, public.user_roles, public.role_changes,
+              public.polls, public.poll_options, public.votes from anon, authenticated;
+grant  select, update (display_name, avatar_url) on public.profiles to authenticated;
+grant  select on public.user_roles, public.role_changes to authenticated;
 grant  select on public.polls, public.poll_options to anon, authenticated;
--- Writes are allowed to the role, then RLS lets only admins through.
-grant  insert, update, delete on public.polls, public.poll_options to authenticated;
+grant  insert, update, delete on public.polls, public.poll_options to authenticated;  -- RLS: admins only
+grant  select on public.votes to authenticated;
+-- Only these columns may be sent; user_id defaults to auth.uid() and created_at to the server's time.
+grant  insert (poll_id, option_id) on public.votes to authenticated;
 
 ------------------------------------------------------------------ results
 -- Counts per option. Returned only to someone who voted on the poll, or after it closed.
@@ -204,11 +228,11 @@ language sql stable security definer set search_path = '' as $$
     from public.poll_options o
     left join public.votes v on v.option_id = o.id and v.poll_id = o.poll_id
    where o.poll_id = pid
-     and exists (select 1 from public.polls p where p.id = pid and p.publish_on <= public.app_today())
+     and exists (select 1 from public.polls p where p.id = pid and p.publish_on <= private.app_today())
      and (
        exists (select 1 from public.votes mine where mine.poll_id = pid and mine.user_id = auth.uid())
-       or not public.poll_is_open(pid)
-       or public.is_admin()
+       or not private.poll_is_open(pid)
+       or private.is_admin()
      )
    group by o.id, o.position
    order by o.position
@@ -220,14 +244,14 @@ returns table (id bigint, question jsonb, kind text, publish_on date,
                is_open boolean, my_option_id bigint, total bigint)
 language sql stable security definer set search_path = '' as $$
   select p.id, p.question, p.kind, p.publish_on,
-         public.poll_is_open(p.id),
+         private.poll_is_open(p.id),
          (select v.option_id from public.votes v where v.poll_id = p.id and v.user_id = auth.uid()),
          -- the total is part of the result, so it is hidden under the same rule
          case when exists (select 1 from public.votes m where m.poll_id = p.id and m.user_id = auth.uid())
-                   or not public.poll_is_open(p.id)
+                   or not private.poll_is_open(p.id)
               then (select count(*) from public.votes v where v.poll_id = p.id) end
     from public.polls p
-   where p.publish_on <= public.app_today()
+   where p.publish_on <= private.app_today()
      and (before is null or p.publish_on < before)
    order by p.publish_on desc
    limit least(greatest(lim, 1), 100)

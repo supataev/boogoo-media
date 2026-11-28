@@ -102,7 +102,7 @@ Russian first, English second, with Kyrgyz ready to add. The interface follows t
 
 ## 7. What needs Eldar's yes (nothing is done yet)
 
-1. Create a new **free** Supabase project `boogoo` in the existing FABAO organization (cost: $0/month, checked). Or reuse the Fabao project: not recommended, as the two sites should stay separate.
+1. ~~Create a new free Supabase project `boogoo`~~. Done 2026-11-29 with Eldar's yes: ref `zsltcfkadveysjqcenpu`, Frankfurt.
 2. Create a private GitHub repo `supataev/boogoo-media`.
 3. Google Cloud OAuth client (Eldar does it; I'll write the steps).
 4. Apple Developer account ($99/year), now or later.

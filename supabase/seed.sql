@@ -1,6 +1,6 @@
 -- Sample polls for a fresh project: today, the previous 4 days, and tomorrow (hidden until then).
 do $$
-declare pid bigint; d date := public.app_today();
+declare pid bigint; d date := private.app_today();
 begin
   insert into public.polls (question, kind, publish_on) values
     ('{"ru":"Вы бы переехали жить на Иссык-Куль круглый год?","en":"Would you move to Issyk-Kul all year round?"}', 'yes_no', d)
