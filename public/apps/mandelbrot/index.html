@@ -1,0 +1,1873 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mandelbrot">
+<title>Mandelbrot Explorer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none; }
+  canvas.dragging { cursor: grabbing; }
+  .panel {
+    position: fixed; font: 12px/1.5 ui-monospace, Menlo, monospace; color: #ececec;
+    background: rgba(8, 8, 12, .62); padding: 8px 11px; border-radius: 7px;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); white-space: pre; user-select: none;
+  }
+  #hud { left: 12px; top: 12px; pointer-events: none; white-space: pre-wrap; overflow-wrap: anywhere; max-width: min(64ch, 60vw); }
+  #depth { right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); pointer-events: none; font-size: 14px; padding: 6px 10px; }
+  #depth sup { font-size: 10px; line-height: 0; }
+  #help { right: 12px; bottom: 64px; pointer-events: none; color: #cfcfcf; }
+  #help b, #hud b { color: #fff; font-weight: 600; }
+  .hidden { display: none; }
+  .panel, #bar { transition: opacity .8s ease; }
+  body.voyage .panel { opacity: 0; }
+  #bar {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 4px;
+    background: rgba(8, 8, 12, .62); padding: 5px; border-radius: 10px;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); user-select: none;
+  }
+  body.voyage #bar { opacity: .25; }
+  body.voyage #bar:hover { opacity: 1; }
+  #bar button {
+    font: 13px/1 ui-monospace, Menlo, monospace; color: #eee; background: rgba(255, 255, 255, .07);
+    border: 0; border-radius: 7px; padding: 7px 10px; cursor: pointer; white-space: nowrap;
+  }
+  #bar button:hover { background: rgba(255, 255, 255, .18); }
+  #bar button.on { background: rgba(120, 170, 255, .35); }
+  #bar button.home { background: rgba(255, 190, 90, .22); }
+  #bar .sep { width: 1px; background: rgba(255, 255, 255, .15); margin: 3px 2px; }
+  #caption {
+    position: fixed; left: 50%; top: 18px; transform: translateX(-50%); color: rgba(255, 255, 255, .85);
+    font: 13px/1.4 system-ui, sans-serif; letter-spacing: .08em; text-shadow: 0 1px 6px #000;
+    opacity: 0; transition: opacity 1.2s ease; pointer-events: none;
+  }
+  body.voyage #caption { opacity: 1; }
+  /* touch screens: larger buttons, touch help, room for the iPhone home bar */
+  #helpTouch { display: none; }
+  body.touch #help { display: none; }
+  body.touch #helpTouch { display: block; }
+  body.touch #helpTouch.hidden { display: none; }
+  body.touch #bar { bottom: max(10px, env(safe-area-inset-bottom)); gap: 3px; padding: 4px; }
+  body.touch #bar button { font-size: 16px; padding: 10px 11px; min-width: 40px; }
+  body.touch #bar button:hover { background: rgba(255, 255, 255, .07); }
+  body.touch #bar button.on { background: rgba(120, 170, 255, .35); }
+  body.touch #bar [data-act="faster"], body.touch #bar [data-act="slower"] { min-width: 34px; }
+  body.touch #hud { font-size: 10px; top: max(8px, env(safe-area-inset-top)); left: 8px; max-width: calc(100vw - 32px); }
+  body.touch #helpTouch { left: 50%; transform: translateX(-50%); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 58px); white-space: pre; font-size: 12px; }
+  @media (max-width: 520px) { body.touch #bar .wide { display: none; } }
+  /* phones: the bar keeps « ▶ » and the ◎ menu wheel button; everything else lives in the wheel */
+  #bar .wheelBtn, #wheel { display: none; }
+  body.touch #bar > :not(.wheelBtn) { display: none; }
+  body.touch #bar { padding: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  body.touch #bar .wheelBtn { display: block; font-size: 24px; width: 56px; height: 56px; padding: 0; border-radius: 50%;
+    background: rgba(18, 18, 26, .7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
+  body.touch #bar .wheelBtn.on { background: rgba(120, 170, 255, .45); }
+  body.touch #wheel { display: block; position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  #wheel .back { position: absolute; inset: 0; background: rgba(0, 0, 0, .35); opacity: 0; transition: opacity .25s ease; }
+  body.touch #wheel.open, body.touch #wheel.closing { pointer-events: auto; }   /* closing: swallow the rest of that touch */
+  #wheel.open .back { opacity: 1; }
+  #wheel button {
+    position: absolute; left: 0; top: 0; width: 58px; height: 58px; margin: -29px 0 0 -29px; border: 0; border-radius: 50%;
+    background: rgba(18, 18, 26, .82); color: #eee; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgba(0, 0, 0, .4);
+    transform: translate(var(--x0), var(--y0)) scale(.3); opacity: 0;
+    transition: transform .28s cubic-bezier(.2, .9, .3, 1.25), opacity .2s ease; transition-delay: var(--d);
+  }
+  #wheel.open button { transform: translate(var(--x), var(--y)) scale(1); opacity: 1; }
+  #wheel button .ic { font: 20px/1 ui-monospace, Menlo, monospace; }
+  #wheel button .lb { font: 9px/1.1 system-ui, sans-serif; margin-top: 3px; opacity: .85; white-space: nowrap; }
+  #wheel button.on { background: rgba(70, 110, 190, .9); }
+  #wheel button.home { background: rgba(120, 85, 30, .9); }
+  body.standalone #wheel [data-act="full"] { display: none; }
+  body.standalone #bar [data-act="full"] { display: none; }   /* opened from the home screen: already full screen */
+  #fsHint { left: 50%; transform: translateX(-50%); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 58px); width: min(400px, calc(100vw - 40px)); box-sizing: border-box; white-space: normal;
+            font: 14px/1.5 system-ui, sans-serif; text-align: center; opacity: 0; pointer-events: none; }
+  #fsHint.show { opacity: 1; transition: opacity .3s ease; pointer-events: auto; }
+  #err { position: fixed; inset: 0; display: none; place-items: center; color: #fff; font: 15px system-ui; text-align: center; padding: 2em; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="panel"></div>
+<div id="depth" class="panel"></div>
+<div id="help" class="panel"><b>SPACE</b>  dive in / halt         <b>↑ ↓</b>  faster / slower
+<b>mouse</b>  steer the dive        <b>drag</b>  pan     <b>wheel</b>  zoom
+<b>[ ]</b>  zoom in / out a lot     <b>Q E</b>  zoom out / in (hold)
+<b>shift + arrows</b>  pan          <b>ESC</b>  reset to start
+<b>R</b>  voyage home: a slow cinematic pull-back to the whole set
+<b>F</b> / double-click  full screen
+<b>+ −</b>  more / fewer iterations <b>P</b>  palette   <b>C</b>  colour cycles
+<b>M</b>  colour mode              <b>A</b>  animate colours
+<b>1 2 3 4</b>  spring · summer · fall · winter
+<b>L</b>  detail lock: keep the dive on the nearest structure
+<b>H</b>  hide this help and the info panel</div>
+<div id="fsHint" class="panel"></div>
+<div id="helpTouch" class="panel"><b>hold a finger</b>  dive toward it
+                (move it to steer, lift to stop)
+<b>drag</b>  pan             <b>pinch</b>  zoom
+<b>double tap</b>  zoom in   <b>2-finger tap</b>  out
+<b>◎</b>  menu: voyage home, reset, colours,
+   full screen, help</div>
+<div id="caption"></div>
+<div id="bar">
+  <button data-act="home" class="home" title="Voyage home: slow cinematic pull-back to the whole set (R)">⟲<span class="wide"> voyage home</span></button>
+  <span class="sep"></span>
+  <button data-act="slower" title="Slower dive (↓)">«</button>
+  <button data-act="dive" title="Dive in / halt (SPACE)">▶ dive</button>
+  <button data-act="faster" title="Faster dive (↑)">»</button>
+  <span class="sep"></span>
+  <button data-act="in" class="wide" title="Zoom in a lot ([)">⊕</button>
+  <button data-act="out" class="wide" title="Zoom out a lot (])">⊖</button>
+  <button data-act="reset" title="Reset to the start (ESC)">⌂</button>
+  <span class="sep"></span>
+  <button data-act="palette" title="Next palette (P)">◐</button>
+  <button data-act="animate" class="wide" title="Animate colours (A)">≈</button>
+  <button data-act="full" title="Full screen (F)">⛶</button>
+  <button data-act="help" title="Show / hide panels (H)">?</button>
+  <button data-act="wheel" class="wheelBtn" title="Menu">◎</button>
+</div>
+<!-- Phones: the menu wheel. The bar keeps the dive controls; the rest fans out from the ◎ button. -->
+<div id="wheel">
+  <div class="back"></div>
+  <button data-act="home"><span class="ic">⟲</span><span class="lb">voyage</span></button>
+  <button data-act="reset"><span class="ic">⌂</span><span class="lb">reset</span></button>
+  <button data-act="palette" data-keep><span class="ic">◐</span><span class="lb">palette</span></button>
+  <button data-act="mode" data-keep><span class="ic">▤</span><span class="lb">bands</span></button>
+  <button data-act="animate" data-keep><span class="ic">≈</span><span class="lb">animate</span></button>
+  <button data-act="full"><span class="ic">⛶</span><span class="lb">full screen</span></button>
+  <button data-act="help"><span class="ic">?</span><span class="lb">help</span></button>
+</div>
+<div id="err"></div>
+
+<!-- Worker: the exact reference orbit (BigInt fixed point) and the BLA tables built from it. -->
+<script id="refWorker" type="text/js-worker">
+let orbit = null;                                 // { id, zd: Float64Array (x,y per step), len }
+
+function orbitJob({ id, rx, ry, prec, maxIter, bail }) {
+  const P = BigInt(prec);
+  const B = BigInt(bail) << (2n * P);             // |Z|^2 > bail, in 2^(2P) units
+  const S = P - 64n, inv = 2 ** -64, f = Math.fround;
+  // BigInt -> double with full relative precision. A plain fixed-point conversion keeps only 64
+  // bits after the binary point, so values near 0 (the orbit passing close to the critical point,
+  // common near minibrots) kept just a few significant bits and deep views came out wrong.
+  const toNum = (v) => {
+    const q = Number(v >> S);
+    if (q >= 2 ** 53 || q <= -(2 ** 53) || q === 0 && v === 0n) return q * inv;
+    const neg = v < 0n, a = neg ? -v : v, sh = Math.max(0, a.toString(2).length - 60);
+    const r = Number(a >> BigInt(sh)) * 2 ** (sh - Number(P));
+    return neg ? -r : r;
+  };
+  const out = new Float32Array((maxIter + 1) * 4); // per step: x_hi, y_hi, x_lo, y_lo
+  const zd = new Float64Array((maxIter + 1) * 2);
+  let x = 0n, y = 0n, n = 0, escaped = false;
+  for (; n <= maxIter; n++) {
+    const xd = toNum(x), yd = toNum(y);
+    zd[2 * n] = xd; zd[2 * n + 1] = yd;
+    const xh = f(xd), yh = f(yd);
+    out[4 * n] = xh; out[4 * n + 1] = yh; out[4 * n + 2] = f(xd - xh); out[4 * n + 3] = f(yd - yh);
+    const x2 = x * x, y2 = y * y;
+    if (x2 + y2 > B) { escaped = true; break; }
+    if (n === maxIter) break;
+    const xy = x * y;
+    x = ((x2 - y2) >> P) + rx;
+    y = ((xy << 1n) >> P) + ry;
+  }
+  orbit = { id, zd, len: n };
+  const data = out.slice(0, (n + 1) * 4);
+  self.postMessage({ type: 'orbit', id, len: n, escaped, maxIter, data }, [data.buffer]);
+}
+
+// Bilinear approximation (Zhuoran, 2021). One step from m: delta' = A delta + B dc with A = 2 Z_m,
+// B = 1, valid while |delta| < r = eps |Z_m|. Two neighbouring jumps merge into one:
+//   A = Ay Ax,  B = Ay Bx + By,  r = min(rx, (ry - |Bx| R) / |Ax|),  R = max |dc| in the view.
+// Level l, entry k jumps 2^l steps from m = k 2^l + 1. Texels 0..31 hold (base, count) per level,
+// then 3 RGBA texels per entry: [A, B mantissas hi] [exp A, exp B, log2 r, 0] [A, B mantissas lo]
+function packBLA(zd, N, R, eps) {
+  let cnt = N - 1;
+  if (cnt < 1) return null;
+  const counts = [], bases = [];
+  let total = 0;
+  for (let c = cnt; c >= 1 && counts.length < 24; c = Math.floor(c / 2)) { bases.push(total); counts.push(c); total += c; }
+  const TW = 2048, HEAD = 32, rows = Math.ceil((HEAD + total * 3) / TW);
+  const out = new Float32Array(TW * rows * 4);
+  for (let l = 0; l < counts.length; l++) { out[4 * l] = bases[l]; out[4 * l + 1] = counts[l]; }
+  const f = Math.fround;
+  const put = (i, Ax, Ay, Bx, By, r) => {
+    const mA = Math.max(Math.abs(Ax), Math.abs(Ay)), mB = Math.max(Math.abs(Bx), Math.abs(By));
+    const ok = r > 0 && isFinite(r) && isFinite(mA) && isFinite(mB) && mA > 0;
+    const eA = ok ? Math.floor(Math.log2(mA)) : 0, eB = ok && mB > 0 ? Math.floor(Math.log2(mB)) : -100000;
+    const sA = ok ? 2 ** -eA : 0, sB = ok && mB > 0 ? 2 ** -eB : 0;
+    const v = [Ax * sA, Ay * sA, Bx * sB, By * sB], o = 4 * HEAD + 12 * i;
+    for (let j = 0; j < 4; j++) { const h = f(v[j]); out[o + j] = h; out[o + 8 + j] = f(v[j] - h); }
+    out[o + 4] = eA; out[o + 5] = eB; out[o + 6] = ok ? Math.log2(r) : -1e30; out[o + 7] = 0;
+  };
+  let Ax = new Float64Array(cnt), Ay = new Float64Array(cnt), Bx = new Float64Array(cnt), By = new Float64Array(cnt), r = new Float64Array(cnt);
+  for (let i = 0; i < cnt; i++) {
+    const m = i + 1, zx = zd[2 * m], zy = zd[2 * m + 1];
+    Ax[i] = 2 * zx; Ay[i] = 2 * zy; Bx[i] = 1; By[i] = 0; r[i] = eps * Math.hypot(zx, zy);
+    put(bases[0] + i, Ax[i], Ay[i], 1, 0, r[i]);
+  }
+  for (let l = 1; l < counts.length; l++) {
+    const c = counts[l];
+    const nAx = new Float64Array(c), nAy = new Float64Array(c), nBx = new Float64Array(c), nBy = new Float64Array(c), nr = new Float64Array(c);
+    for (let k = 0; k < c; k++) {
+      const x = 2 * k, y = x + 1;
+      let ax = Ax[y] * Ax[x] - Ay[y] * Ay[x], ay = Ax[y] * Ay[x] + Ay[y] * Ax[x];
+      let bx = Ax[y] * Bx[x] - Ay[y] * By[x] + Bx[y], by = Ax[y] * By[x] + Ay[y] * Bx[x] + By[y];
+      let rr = Math.min(r[x], Math.max(0, (r[y] - Math.hypot(Bx[x], By[x]) * R) / Math.hypot(Ax[x], Ay[x])));
+      if (!isFinite(ax) || !isFinite(ay) || !isFinite(bx) || !isFinite(by) || !(rr > 0)) { ax = ay = bx = by = 0; rr = 0; }
+      nAx[k] = ax; nAy[k] = ay; nBx[k] = bx; nBy[k] = by; nr[k] = rr;
+      put(bases[l] + k, ax, ay, bx, by, rr);
+    }
+    Ax = nAx; Ay = nAy; Bx = nBx; By = nBy; r = nr;
+  }
+  return { data: out, rows, bases, counts };
+}
+
+self.onmessage = (ev) => {
+  const d = ev.data;
+  if (d.type === 'orbit') orbitJob(d);
+  else if (d.type === 'bla') {
+    if (!orbit || orbit.id !== d.refId) { self.postMessage({ type: 'bla', refId: d.refId, R: d.R, tables: null }); return; }
+    const t0 = performance.now();
+    const tables = d.eps.map((e) => packBLA(orbit.zd, orbit.len, d.R, e));
+    self.postMessage({ type: 'bla', refId: d.refId, R: d.R, tables, ms: performance.now() - t0 },
+      tables.filter(Boolean).map((t) => t.data.buffer));
+  }
+};
+</script>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+let canvas = $('c');
+const hud = $('hud'), help = $('help'), helpTouch = $('helpTouch');
+// Touch screen (phone, tablet): touch controls and layout, and a lighter render (see resize, budgetScale).
+const TOUCH = matchMedia('(pointer: coarse)').matches || /[?&]touch\b/.test(location.search);
+if (TOUCH) { document.body.classList.add('touch'); hud.classList.add('hidden'); }
+// Test log: on a home network (private address) the page reports its state to the test server, so a crash
+// on a phone can be read on the computer. Elsewhere it sends nothing.
+const PHONE_LOG = /^(10|172|192)\./.test(location.hostname);
+function phoneLog(kind, data) {
+  if (!PHONE_LOG) return;
+  try { navigator.sendBeacon('/log', JSON.stringify({ kind, t: Math.round(performance.now()), ...data })); } catch (_) {}
+}
+phoneLog('start', { ua: navigator.userAgent, screen: [innerWidth, innerHeight, devicePixelRatio], standalone: navigator.standalone === true,
+  tries: Number(sessionStorage.getItem('mbGpuTries') || 0), budget: sessionStorage.getItem('mbBudget') });
+addEventListener('error', (e) => phoneLog('error', { msg: String(e.message), at: e.lineno }));
+function fail(msg) { phoneLog('fail', { msg: msg.slice(0, 2000) }); const e = $('err'); e.style.display = 'grid'; e.textContent = msg; throw new Error(msg); }
+
+// iOS may hand a page's canvas a dead context after earlier GPU resets, while a new canvas still gets a live one;
+// so try the page canvas, then a fresh one, then plainer settings (no high-performance request).
+const GL_OPTS = { antialias: false, alpha: false, depth: false, stencil: false };
+let glTry = 0;
+const gl = (() => {
+  const tries = [{ ...GL_OPTS, powerPreference: 'high-performance' }, { ...GL_OPTS, powerPreference: 'high-performance' }, GL_OPTS, {}];
+  let ctx = null;
+  for (glTry = 0; glTry < tries.length; glTry++) {
+    if (glTry > 0) { const c = canvas.cloneNode(false); canvas.replaceWith(c); canvas = c; }
+    try { ctx = canvas.getContext('webgl2', tries[glTry]); } catch (_) { ctx = null; }
+    if (ctx && !ctx.isContextLost()) return ctx;
+  }
+  return ctx;
+})();
+// Reload once the page is visible: iOS takes the GPU from pages in the background and may not have given it
+// back yet when a reload runs, which then gets a dead context. A few tries, then a tap to retry.
+function reloadWhenVisible(delay) {
+  const go = () => setTimeout(() => location.reload(), delay);
+  if (document.visibilityState === 'visible') go();
+  else addEventListener('visibilitychange', function f() { if (document.visibilityState === 'visible') { removeEventListener('visibilitychange', f); go(); } });
+}
+const gpuTries = (() => { try { const n = Number(sessionStorage.getItem('mbGpuTries')) || 0; sessionStorage.setItem('mbGpuTries', String(n + 1)); return n; } catch (_) { return 0; } })();
+function gpuReport() {       // what this browser hands out right now, for the error screen
+  const probe = (kind) => { try { const c = document.createElement('canvas').getContext(kind); return c ? (c.isContextLost() ? 'dead' : 'ok') : 'none'; } catch (err) { return 'error'; } };
+  let renderer = '?';
+  try { const d = gl && gl.getExtension('WEBGL_debug_renderer_info'); renderer = gl ? gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : 'no context'; } catch (_) {}
+  return ['tries: ' + gpuTries + ' · canvas attempt: ' + glTry + ' · context: ' + (gl ? (gl.isContextLost() ? 'dead' : 'ok') : 'none') + ' · home screen: ' + (navigator.standalone === true),
+    'new canvas: webgl2 ' + probe('webgl2') + ' · webgl ' + probe('webgl'),
+    'renderer: ' + renderer, navigator.userAgent].join('\n');
+}
+function waitForGpu(msg) {
+  phoneLog('wait', { report: gpuReport() });
+  const e = $('err'); e.style.display = 'grid';
+  e.textContent = msg + ' Tap to try again.' + (gpuTries >= 2 ? '\n\n' + gpuReport() : '');
+  e.onclick = () => location.reload();
+  if (gpuTries < 5) reloadWhenVisible(1000 * (gpuTries + 1));
+  throw new Error(msg);
+}
+if (!gl) { if (gpuTries < 2) waitForGpu('Waiting for the graphics chip…'); fail('WebGL2 is not available. Use a current Chrome, Safari or Firefox (and restart the browser if the GPU was reset several times).'); }
+if (gl.isContextLost()) waitForGpu('Waiting for the graphics chip…');
+if (!gl.getExtension('EXT_color_buffer_float')) {
+  if (gl.isContextLost() || gpuTries < 2) waitForGpu('Waiting for the graphics chip…');
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  fail('Float render targets (EXT_color_buffer_float) are not available on this GPU.\n\n' + [
+    'renderer: ' + gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
+    'version: ' + gl.getParameter(gl.VERSION),
+    'lost: ' + gl.isContextLost() + ' · tries: ' + gpuTries + ' · home screen: ' + (navigator.standalone === true),
+    'max texture: ' + gl.getParameter(gl.MAX_TEXTURE_SIZE),
+    'extensions: ' + (gl.getSupportedExtensions() || []).join(' '),
+    navigator.userAgent].join('\n'));
+}
+setTimeout(() => { try { sessionStorage.removeItem('mbGpuTries'); } catch (_) {} }, 8000);   // started fine
+
+/* ---------------------------------------------------------------- big fixed-point maths
+   The view centre is stored exactly as BigInt fixed point with `prec` fractional bits, so
+   positions have no depth limit. `s` = log2(size of one device pixel in the complex plane). */
+const pow2 = (e) => Math.pow(2, e);
+const bitLen = (x) => (x < 0n ? -x : x).toString(16).length * 4;
+function bigToNum(x, e) {                    // Number(x * 2^e) without overflow
+  if (x === 0n) return 0;
+  const neg = x < 0n; if (neg) x = -x;
+  const sh = Math.max(0, bitLen(x) - 60);
+  const v = Number(x >> BigInt(sh)) * pow2(e + sh);
+  return neg ? -v : v;
+}
+function numToBig(v, e) {                    // round(v * 2^e)
+  if (!isFinite(v) || v === 0) return 0n;
+  if (e > 900) { const k = Math.floor(e) - 900; return BigInt(Math.round(v * pow2(e - k))) << BigInt(k); }
+  return BigInt(Math.round(v * pow2(e)));
+}
+function parseDecimal(str, p) {
+  str = String(str).trim();
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(str)) return null;
+  let neg = false;
+  if (str[0] === '-' || str[0] === '+') { neg = str[0] === '-'; str = str.slice(1); }
+  const [ip, fp = ''] = str.split('.');
+  const den = 10n ** BigInt(fp.length);
+  const v = ((BigInt((ip || '0') + fp) << BigInt(p)) + den / 2n) / den;   // rounded, not truncated
+  return neg ? -v : v;
+}
+function toDecimal(x, p, digits) {
+  const neg = x < 0n; if (neg) x = -x;
+  const P = BigInt(p), scale = 10n ** BigInt(digits);
+  const r = (x * scale + (1n << P) / 2n) >> P;                        // rounded to `digits` decimals
+  const ip = r / scale;
+  const fs = (r % scale).toString().padStart(digits, '0').replace(/0+$/, '');
+  return (neg && r !== 0n ? '-' : '') + ip + (fs ? '.' + fs : '');
+}
+
+/* ---------------------------------------------------------------- view state */
+let W = 1, H = 1, dpr = 1;
+let prec = 80, cx = 0n, cy = 0n, s = 0, s0 = 0;
+let autoZoom = false, speed = 0.6;          // speed: log2 zoom per second (×1.52/s)
+let zoomOutLeft = 0, iterMul = 1, iterAuto = 0;
+let palette = 0, cycles = 1, colorMode = TOUCH ? 1 : 0, animate = false, phase = 0;   // phones: fixed bands
+const PALETTES = ['Spectrum', 'Sunset', 'Electric', 'Ocean', 'Spring', 'Summer', 'Fall', 'Winter'];
+const START_RE = '-0.6', START_IM = '0', START_WIDTH = 3.4;
+const ITER_CAP = 300000;
+
+function setPrec(p) {
+  if (p === prec) return;
+  if (p > prec) { const k = BigInt(p - prec); cx <<= k; cy <<= k; }
+  else { const k = BigInt(prec - p); cx >>= k; cy >>= k; }
+  prec = p;
+}
+function normalizePrec() {                  // keep 64..128 bits below one pixel
+  const target = Math.max(64, Math.ceil(-s) + 64);
+  if (prec < target || prec > target + 64) setPrec(target + 16);
+}
+function startScale() { return Math.log2(Math.max(START_WIDTH / W, 2.5 / H)); }
+function setView(re, im, widthLog2) {      // widthLog2 = log2(view width in complex units)
+  s = widthLog2 - Math.log2(W);
+  prec = Math.max(64, Math.ceil(-s) + 80);
+  cx = parseDecimal(re, prec) ?? 0n; cy = parseDecimal(im, prec) ?? 0n;
+  iterAuto = 0;
+}
+function resetView() {
+  s0 = startScale();
+  setView(START_RE, START_IM, s0 + Math.log2(W));
+  zoomOutLeft = 0;
+}
+function zoomAt(px, py, ds) {                // keep the point (px, py) pixels from the centre fixed
+  const sMax = s0 + 2;
+  if (ds > 0 && s + ds > sMax) ds = Math.max(0, sMax - s);
+  const k = 1 - pow2(ds);
+  cx += numToBig(px * k, s + prec);
+  cy += numToBig(py * k, s + prec);
+  s += ds;
+  normalizePrec();
+}
+function pan(dx, dy) { cx += numToBig(dx, s + prec); cy += numToBig(dy, s + prec); }
+const depthDecades = () => Math.max(0, (s0 - s) * Math.LOG10E * Math.LN2);
+function baseIterations() { const L = depthDecades(); return 300 + 60 * L + L * L; }
+function maxIterations() {
+  return Math.min(ITER_CAP, Math.max(64, Math.round(iterMul * Math.max(baseIterations(), iterAuto))));
+}
+
+/* ---------------------------------------------------------------- reference orbit + BLA (worker) */
+const worker = new Worker(URL.createObjectURL(new Blob([$('refWorker').textContent], { type: 'text/javascript' })));
+const TEX_W = 2048, BAIL = 1e6;
+const EPS_FAST = 2 ** -20;                   // BLA error tolerance per shader
+const EPS_PRECISE = 2 ** -(Number(new URLSearchParams(location.search).get('epsbits')) || 44);
+const refTex = gl.createTexture(), blaTex = [gl.createTexture(), gl.createTexture()];
+let ref = null, refJob = null, refSeq = 0;
+let bla = null, blaJob = null;               // bla: { refId, R, ms, tables: [fast, precise] }
+
+function upload(tex, data, rows) {          // (WebGL keeps queued draws safe when a texture is replaced)
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, TEX_W, rows, 0, gl.RGBA, gl.FLOAT, data);
+  setNearest();
+}
+worker.onmessage = (ev) => {
+  const d = ev.data;
+  if (d.type === 'orbit') {
+    if (!refJob || d.id !== refJob.id) return;
+    const rows = Math.ceil((d.len + 1) / TEX_W);
+    const buf = new Float32Array(TEX_W * rows * 4); buf.set(d.data);
+    upload(refTex, buf, rows);
+    ref = { id: d.id, rx: refJob.rx, ry: refJob.ry, prec: refJob.prec, len: d.len, maxIter: d.maxIter, escaped: d.escaped, ms: performance.now() - refJob.t0 };
+    refJob = null;
+  } else if (d.type === 'bla') {
+    blaJob = null;
+    if (!ref || d.refId !== ref.id || !d.tables) return;
+    d.tables.forEach((t, i) => { if (t) upload(blaTex[i], t.data, t.rows); });
+    bla = { refId: d.refId, R: d.R, ms: d.ms, tables: d.tables.map((t) => t && { bases: t.bases, counts: t.counts }) };
+  }
+};
+function refOffsetPx() {                     // (centre - reference) in device pixels
+  const P = Math.max(prec, ref.prec);
+  const ax = cx << BigInt(P - prec), ay = cy << BigInt(P - prec);
+  const bx = ref.rx << BigInt(P - ref.prec), by = ref.ry << BigInt(P - ref.prec);
+  return [bigToNum(ax - bx, -P - s), bigToNum(ay - by, -P - s)];
+}
+// Where a point (x, y at precision p) is now, in pixels from the centre.
+function pointOffsetPx(x, y, p) {
+  const P = Math.max(prec, p);
+  const dx = (x << BigInt(P - p)) - (cx << BigInt(P - prec)), dy = (y << BigInt(P - p)) - (cy << BigInt(P - prec));
+  return [bigToNum(dx, -P - s), bigToNum(dy, -P - s)];
+}
+// The best place for the reference orbit. Every pixel is computed as a small offset from it, and a
+// pixel that outlives the reference must keep restarting it, which near minibrots costs thousands
+// of steps per pixel. So when the reference escapes early, it moves to the probe sample that
+// survived longest (ideally one inside a minibrot, which never escapes).
+let refCand = null;                          // { x, y, p, iter, refId } from the last probe
+const inView = (o, f) => Math.abs(o[0]) < f * W && Math.abs(o[1]) < f * H;
+function refPoint(maxIter) {
+  if (refCand && inView(pointOffsetPx(refCand.x, refCand.y, refCand.p), 0.5)
+      && (!ref || ref.escaped && refCand.iter > ref.len * 1.5)) return { x: refCand.x, y: refCand.y, p: refCand.p, from: 'probe' };
+  if (ref && (!ref.escaped || ref.len >= 0.9 * maxIter) && inView(refOffsetPx(), 0.5)) return { x: ref.rx, y: ref.ry, p: ref.prec, from: 'same' };
+  return { x: cx, y: cy, p: prec, from: 'centre' };
+}
+let relocations = 0;
+function maybeRequestRef(maxIter) {
+  if (refJob) return;
+  let why = null;
+  if (!ref) why = 'start';
+  else if (ref.prec < Math.ceil(-s) + 40) why = 'precision';
+  else if (maxIter > ref.maxIter && !ref.escaped) why = 'iterations';
+  else if (relocations < 3 && ref.escaped && ref.len < 0.5 * maxIter && refCand && refCand.refId === ref.id && refCand.iter > ref.len * 1.5
+           && inView(pointOffsetPx(refCand.x, refCand.y, refCand.p), 0.5)) why = 'escapes early';
+  else { const o = refOffsetPx(); if (Math.hypot(o[0], o[1]) > 0.75 * Math.max(W, H)) why = 'moved'; }
+  if (!why) return;
+  relocations = why === 'escapes early' ? relocations + 1 : 0;
+  const pt = refPoint(maxIter);
+  const p = Math.max(prec, pt.p, Math.ceil(-s) + 96);
+  const k = BigInt(p - pt.p);
+  refJob = { id: ++refSeq, rx: pt.x << k, ry: pt.y << k, prec: p, t0: performance.now(), why: why + ' @' + pt.from };
+  worker.postMessage({ type: 'orbit', id: refJob.id, rx: refJob.rx, ry: refJob.ry, prec: p, maxIter: Math.min(ITER_CAP, Math.ceil(maxIter * 1.3)), bail: BAIL });
+}
+// Largest |dc| of any pixel in the view, in complex units.
+const viewRadius = (off) => (Math.hypot(W / 2, H / 2) + Math.hypot(off[0], off[1])) * pow2(s);
+function blaUsable(R) { return bla && ref && bla.refId === ref.id && R <= bla.R; }
+function maybeRequestBLA(R) {
+  if (!ref || blaJob || refJob && !bla) return;
+  // valid and efficient? While pulling back, new tables are requested with 6 octaves still left and
+  // built 12 octaves ahead, so they always arrive before the old ones run out.
+  if (bla && bla.refId === ref.id && R <= bla.R / (voyage ? 64 : 1) && R > bla.R / (voyage ? 1e6 : 16)) return;
+  if (!(R > 1e-290)) return;                // tables are built in doubles
+  blaJob = { refId: ref.id };
+  worker.postMessage({ type: 'bla', refId: ref.id, R: R * (voyage ? 4096 : 4), eps: [EPS_FAST, EPS_PRECISE] });
+}
+
+/* ---------------------------------------------------------------- shaders */
+const VS = `#version 300 es
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+
+// The iteration shader exists in two flavours built from one template:
+//  * fast:    float32 maths, used for the moving preview;
+//  * precise: "double-float" maths, every number a (hi, lo) float32 pair (~48 bits),
+//             used for the still, full-resolution image. A pixel that needs more than
+//             uPreciseCap loop steps finishes in float32, so no GPU thread can run long
+//             enough to trip the operating system's GPU watchdog.
+// Algorithm per pixel: perturbation against the reference orbit Z, delta = w * 2^e (a float
+// with its own exponent, so there is no depth limit), BLA jumps whenever one is valid, and
+// Zhuoran's rebasing (restart the reference when |z| < |delta|) instead of glitch detection.
+// Output: r = smooth iteration count (-1 inside), g = loop steps done (for the cost estimate).
+// Loop steps allowed per pixel in one draw (a BLA jump counts as one step). Pixels that need more
+// are drawn black, like points inside the set. This bounds how long any GPU thread runs: macOS
+// resets the GPU when a draw runs too long, and is stricter still for hidden or headless pages.
+// Phone GPUs are several times slower per thread and reset after shorter stalls: shorter chains there.
+// Phones sharpen with the fast float32 shader: on an iPhone the double-float one made the GPU give up
+// (every loss seen there had a precise draw in flight, at moderate depth and normal draw times).
+const SHARPEN_PRECISE = !TOUCH;
+const STEP_CAPS = TOUCH ? { preview: 1600, probe: 3000, precise: 3000 } : { preview: 4000, probe: 8000, precise: 20000 };
+
+// Loop body for one arithmetic flavour. Suffix X names that flavour's helper functions.
+// Kept free of `continue` and nested breaks: simple control flow compiles reliably on every GPU.
+function iterLoop(T, X, cap) {
+  return `
+  for (int it = 0; it < ${cap}; it++) {
+    if (n > uMaxIter) { done = true; break; }
+    steps++;
+    int l = (m >= 1 && n < uMaxIter && uLevels > 0) ? findBla${X}(m, n, w, e, lastL) : -1;
+    if (l >= 0) {
+      // --- BLA jump of 2^l steps: delta' = A delta + B dc
+      int i = 32 + 3 * (int(fetch(uBla, l).x) + ((m - 1) >> l));
+      vec4 meta = fetch(uBla, i + 1);                             // exp A, exp B, log2 r
+      ${T} A, Bc; blaAB${X}(i, A, Bc);
+      sum2${X}(cmul${X}(A, w), int(meta.x) + e, cmul${X}(Bc, dc), int(meta.y) + dce, w, e);
+      vec2 ah = hi${X}(A); ldr += 0.5 * log2(max(dot(ah, ah), 1e-38)) + meta.x;   // the jump's |dz/dz| growth
+      m += 1 << l; n += 1 << l; lastL = l;
+    } else {
+      // --- one ordinary perturbation step
+      ${T} Z = refAt${X}(m);
+      ${T} dl = w * p2(e);
+      ${T} z = cadd${X}(Z, dl);
+      vec2 zh = hi${X}(z), dh = hi${X}(dl);
+      float r2 = dot(zh, zh);
+      if (r2 > BAIL) { nu = float(n) + 1.0 - log2(0.5 * log2(r2)); done = true; break; }
+      // interior detection: log2|dz/dz1| keeps falling when the orbit is caught by an attracting
+      // cycle. Checked every 64 steps; it must be tiny AND fall steadily 3 checks in a row, so the
+      // brief dips of orbits passing near 0 (common near minibrots) are never mistaken for it.
+      ldr += 1.0 + 0.5 * log2(max(r2, 1e-38));
+      if (++sinceChk >= 64) {
+        sinceChk = 0;
+        if (ldr < -40.0 && ldr < ldPrev - 8.0) { if (++okCount >= 3) { done = true; break; } } else okCount = 0;
+        ldPrev = ldr;
+      }
+      // rebase (restart the reference) when |z| < |delta|. Deep down, |z|^2 and |delta|^2 both
+      // underflow float32 once |delta| < 2^-63: so compare, and rebase, in the delta's own scale.
+      bool tiny = e > -250 && e < 100;                            // |Z| / 2^e stays within float range
+      ${T} zw = tiny ? cadd${X}(Z * p2(-e / 2) * p2(-e - (-e / 2)), w) : z;  // z / 2^e
+      vec2 zwh = hi${X}(zw), wh = hi${X}(w);
+      bool reb = tiny ? dot(zwh, zwh) < dot(wh, wh) : r2 < dot(dh, dh);
+      if (m >= uRefLen || reb) {
+        if (tiny) { w = zw; } else { w = z; e = 0; }
+        norm${X}(w, e); m = 0; Z = ${T}(0.0);
+      }
+      ${T} acc; int ea;                                           // delta' = 2 Z delta + delta^2 + dc
+      sum2${X}(cmul${X}(Z, w) * 2.0, e, csq${X}(w), 2 * e, acc, ea);
+      sum2${X}(acc, ea, dc, dce, w, e);
+      m++; n++;
+    }
+  }`;
+}
+// Longest valid BLA jump starting at m, or -1. No longer jump can be valid if the 1-step one
+// is not, so that one is checked first; the search starts just above the last level used.
+function findBla(T, X) {
+  return `
+int findBla${X}(int m, int n, ${T} w, int e, int lastL) {
+  vec2 h = hi${X}(w);
+  float ld = 0.5 * log2(dot(h, h)) + float(e);                    // log2 |delta|
+  int mm = m - 1;
+  vec2 hc0 = fetch(uBla, 0).xy;
+  if (mm >= int(hc0.y) || ld >= fetch(uBla, 33 + 3 * (int(hc0.x) + mm)).z) return -1;
+  int top = mm == 0 ? 30 : int(log2(float(mm & -mm)) + 0.5);     // lowest set bit of m - 1
+  int room = uMaxIter - n;
+  top = min(min(min(top, uLevels - 1), int(log2(float(room)))), lastL + 2);
+  int found = 0;
+  for (int l = top; l > 0; l--) {
+    vec2 hc = fetch(uBla, l).xy;                                  // (base, count) of level l
+    if ((mm >> l) < int(hc.y) && n + (1 << l) <= uMaxIter
+        && ld < fetch(uBla, 33 + 3 * (int(hc.x) + (mm >> l))).z) { found = l; break; }
+  }
+  return found;
+}`;
+}
+
+const FAST_HELPERS = `
+vec2 caddF(vec2 a, vec2 b) { return a + b; }
+vec2 cmulF(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+vec2 csqF(vec2 a) { return vec2(a.x * a.x - a.y * a.y, 2.0 * a.x * a.y); }
+vec2 hiF(vec2 a) { return a; }
+vec2 refAtF(int m) { return fetch(uRef, m).xy; }
+void blaABF(int i, out vec2 A, out vec2 Bc) { vec4 h = fetch(uBla, i); A = h.xy; Bc = h.zw; }
+void normF(inout vec2 w, inout int e) {
+  float mx = max(abs(w.x), abs(w.y));
+  if (mx > 0.0 && (mx > 4096.0 || mx < 0.000244140625)) { int k = int(floor(log2(mx))); w *= p2(-k); e += k; }
+}
+void sum2F(vec2 a, int ea, vec2 b, int eb, out vec2 w, out int e) {
+  if (a == vec2(0.0)) ea = eb - 1000; else if (b == vec2(0.0)) eb = ea - 1000;   // a zero term has no scale
+  e = max(ea, eb); w = a * p2(ea - e) + b * p2(eb - e); normF(w, e); }
+`;
+// Double-float arithmetic. Apple's GPU compilers reassociate float maths (fast-math), which
+// erases the rounding-error terms; routing each intermediate through B() (x XOR 0) stops it.
+const PRECISE_HELPERS = `
+float B(float x) { return uintBitsToFloat(floatBitsToUint(x) ^ uZero); }
+vec2 twoSum(float a, float b) { float s = B(a + b); float v = B(s - a); return vec2(s, B(a - B(s - v)) + B(b - v)); }
+vec2 fastSum(float a, float b) { float s = B(a + b); return vec2(s, B(b - B(s - a))); }
+vec2 split(float a) { float t = B(a * 4097.0); float hi = B(t - B(t - a)); return vec2(hi, B(a - hi)); }
+vec2 twoProd(float a, float b) {
+  float p = B(a * b); vec2 A = split(a), C = split(b);
+  return vec2(p, B(B(B(B(A.x * C.x) - p) + B(A.x * C.y)) + B(A.y * C.x)) + B(A.y * C.y));
+}
+vec2 dAdd(vec2 a, vec2 b) { vec2 s = twoSum(a.x, b.x), t = twoSum(a.y, b.y); s = fastSum(s.x, B(s.y + t.x)); return fastSum(s.x, B(s.y + t.y)); }
+vec2 dMul(vec2 a, vec2 b) { vec2 p = twoProd(a.x, b.x); return fastSum(p.x, B(p.y + B(B(a.x * b.y) + B(a.y * b.x)))); }
+// complex double-float in a vec4: (x_hi, y_hi, x_lo, y_lo)
+vec4 C(vec2 x, vec2 y) { return vec4(x.x, y.x, x.y, y.y); }
+vec4 caddD(vec4 a, vec4 b) { return C(dAdd(a.xz, b.xz), dAdd(a.yw, b.yw)); }
+vec4 cmulD(vec4 a, vec4 b) { return C(dAdd(dMul(a.xz, b.xz), -dMul(a.yw, b.yw)), dAdd(dMul(a.xz, b.yw), dMul(a.yw, b.xz))); }
+vec4 csqD(vec4 a) { vec2 xy = dMul(a.xz, a.yw); return C(dAdd(dMul(a.xz, a.xz), -dMul(a.yw, a.yw)), xy + xy); }
+vec2 hiD(vec4 a) { return a.xy; }
+vec4 refAtD(int m) { return fetch(uRef, m); }
+void blaABD(int i, out vec4 A, out vec4 Bc) { vec4 h = fetch(uBla, i), l = fetch(uBla, i + 2); A = vec4(h.xy, l.xy); Bc = vec4(h.zw, l.zw); }
+void normD(inout vec4 w, inout int e) {
+  float mx = max(abs(w.x), abs(w.y));
+  if (mx > 0.0 && (mx > 4096.0 || mx < 0.000244140625)) { int k = int(floor(log2(mx))); w *= p2(-k); e += k; }
+}
+void sum2D(vec4 a, int ea, vec4 b, int eb, out vec4 w, out int e) {
+  if (a.xy == vec2(0.0)) ea = eb - 1000; else if (b.xy == vec2(0.0)) eb = ea - 1000;
+  e = max(ea, eb); w = caddD(a * p2(ea - e), b * p2(eb - e)); normD(w, e); }
+`;
+
+function iterShader(precise) {
+  return `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uRef, uBla;
+uniform vec2 uRes, uPixScale;
+uniform vec4 uOffset;                    // pixel offset centre - reference: x_hi, y_hi, x_lo, y_lo
+uniform vec2 uSFrac;                     // 2^frac(s) as hi, lo
+uniform int uSInt, uMaxIter, uRefLen, uLevels;
+uniform int uStepCap, uPreciseCap;       // loop steps allowed per pixel in this draw (see STEP_CAPS)
+uniform uint uZero;
+uniform int uOutSteps;                   // 1: g = loop steps (probe); 0: g,b = sample offset, a = 1 (frame store)
+uniform int uMode;                       // 0 compute every pixel; 2 seed from preview; 3 compute stencilled pixels
+uniform sampler2D uPrev;                 // previous frame store: (nu, sample offset x, y, valid)
+uniform float uK;                        // new pixel size / old pixel size
+uniform vec2 uShift;                     // new centre - old centre, in old pixels
+uniform float uSel;                      // share of stale pixels recomputed this frame
+uniform int uFrame, uIterChanged;
+uniform sampler2D uLow;                  // tiny preview of this frame, for stale pixels with nothing near
+uniform vec2 uLowScale; uniform ivec2 uLowMax;
+out vec4 outNu;
+const float BAIL = ${BAIL.toFixed(1)};
+float p2(int k) { return k < -126 ? 0.0 : intBitsToFloat((min(k, 127) + 127) << 23); }   // exact 2^k
+vec4 fetch(sampler2D t, int i) { return texelFetch(t, ivec2(i & ${TEX_W - 1}, i >> ${Math.log2(TEX_W)}), 0); }
+${FAST_HELPERS}
+${findBla('vec2', 'F')}
+${precise ? PRECISE_HELPERS + findBla('vec4', 'D') : ''}
+float hash(ivec2 p, int f) {
+  uint x = uint(p.x) * 1973u + uint(p.y) * 9277u + uint(f) * 26699u;
+  x = (x ^ 61u) ^ (x >> 16); x *= 9u; x ^= x >> 4; x *= 0x27d4eb2du; x ^= x >> 15;
+  return float(x & 0xFFFFFFu) / 16777216.0;
+}
+void main() {
+${precise ? '' : `
+  if (uMode == 2) {                                               // seed from the low-res preview
+    ivec2 t = min(ivec2(gl_FragCoord.xy * uLowScale), ivec2(uShift));
+    outNu = vec4(texelFetch(uPrev, t, 0).r, 0.0, 0.0, 0.0); return;
+  }`}
+  vec2 px = gl_FragCoord.xy * uPixScale - 0.5 * uRes;
+  int n = 1, m = 1, steps = 0, lastL = 30; float nu = -1.0; bool done = false;
+  float ldr = 0.0, ldPrev = 0.0; int okCount = 0, sinceChk = 0;   // log2 |dz_n / dz_1| (ordinary steps)
+${precise ? `
+  vec4 d = C(dAdd(vec2(px.x, 0.0), uOffset.xz), dAdd(vec2(px.y, 0.0), uOffset.yw));
+  vec4 dc = C(dMul(d.xz, uSFrac), dMul(d.yw, uSFrac)); int dce = uSInt; normD(dc, dce);   // delta-c
+  vec4 w = dc; int e = dce;                                                                // delta_1 = delta-c
+  {${iterLoop('vec4', 'D', 'PRECISE_CAP_N')}
+  }
+  if (!done) {                           // very long orbit: finish in float32
+    vec2 wf = w.xy, dcf = dc.xy;
+    {${iterLoop('vec2', 'F', 'FAST_CAP_N').replace(/\bw\b/g, 'wf').replace(/\bdc\b/g, 'dcf')}
+    }
+  }` : `
+  vec2 dc = (px + uOffset.xy) * uSFrac.x; int dce = uSInt; normF(dc, dce);                // delta-c
+  vec2 w = dc; int e = dce;                                                                // delta_1 = delta-c
+  {${iterLoop('vec2', 'F', 'FAST_CAP_N')}
+  }`}
+  // frame store: a pixel that ran out of steps is marked "still to do" (a = 0), never stored as black
+  if (!done && uMode == 0 && uOutSteps == 0) nu = -2.0;        // ran out of steps: unknown, not inside
+  if (!done && uMode == 3) {                 // unfinished: stand-in from the previous frame (no discard,
+    vec2 q = (gl_FragCoord.xy - 0.5 * uRes) * uK + 0.5 * uRes + uShift;   // so early stencil rejection stays on)
+    nu = texelFetch(uPrev, clamp(ivec2(floor(q)), ivec2(0), ivec2(uRes) - 1), 0).x;
+  }
+  outNu = uOutSteps == 1 ? vec4(nu, float(steps), 0.0, 1.0) : vec4(nu, 0.0, 0.0, done ? 1.0 : 0.0);
+}`.replace('PRECISE_CAP_N', 'uPreciseCap').replace(/FAST_CAP_N/g, 'uStepCap');
+}
+
+// Colour: smooth iteration count -> rank in this view's distribution (histogram) -> spectrum.
+const RANK_N = 4096;
+const COLOR_FS = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uNu;
+uniform vec2 uTexScale; uniform ivec2 uTexMax;
+uniform sampler2D uRank;                 // rank lookup over log-spaced bins of nu (see buildRankLUT)
+uniform float uQ0, uLogSpan; uniform float uCycles, uPhase;
+uniform int uPalette, uMode;
+out vec4 outColor;
+float rankOf(float v) {                   // one filtered texture read instead of a search per pixel
+  float x = log(max(v - uQ0, 0.0) + 1.0) / uLogSpan;
+  return texture(uRank, vec2((clamp(x, 0.0, 1.0) * ${RANK_N - 1}.0 + 0.5) / ${RANK_N}.0, 0.5)).r;
+}
+vec3 hsv2rgb(vec3 c) { vec3 p = abs(fract(c.xxx + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0); return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y); }
+// Four seasons: six hand-picked colours each, blended smoothly. The gradient runs there and back
+// (a triangle wave), so colour cycles join without a seam.
+const vec3 SPRING[6] = vec3[6](vec3(0.106, 0.263, 0.196), vec3(0.322, 0.718, 0.533), vec3(0.718, 0.894, 0.780), vec3(1.000, 0.839, 0.878), vec3(1.000, 0.561, 0.671), vec3(1.000, 0.953, 0.690));
+const vec3 SUMMER[6] = vec3[6](vec3(0.012, 0.016, 0.369), vec3(0.000, 0.467, 0.714), vec3(0.282, 0.792, 0.894), vec3(1.000, 0.902, 0.427), vec3(1.000, 0.624, 0.110), vec3(0.937, 0.278, 0.435));
+const vec3 FALL[6] = vec3[6](vec3(0.169, 0.086, 0.031), vec3(0.549, 0.110, 0.075), vec3(0.749, 0.263, 0.259), vec3(0.906, 0.435, 0.318), vec3(0.957, 0.635, 0.380), vec3(0.965, 0.839, 0.659));
+const vec3 WINTER[6] = vec3[6](vec3(0.043, 0.075, 0.169), vec3(0.110, 0.145, 0.255), vec3(0.227, 0.314, 0.420), vec3(0.357, 0.753, 0.745), vec3(0.788, 0.894, 0.961), vec3(1.000, 1.000, 1.000));
+vec3 season(const vec3 g[6], float t) {
+  float x = (1.0 - abs(1.0 - 2.0 * fract(t * 0.5))) * 5.0;       // 0..5 and back
+  int i = min(int(floor(x)), 4); float f = smoothstep(0.0, 1.0, x - float(i));
+  return mix(g[i], g[i + 1], f);
+}
+vec3 pal(float t) {
+  if (uPalette == 4) return season(SPRING, t);
+  if (uPalette == 5) return season(SUMMER, t);
+  if (uPalette == 6) return season(FALL, t);
+  if (uPalette == 7) return season(WINTER, t);
+  if (uPalette == 0) {                                    // full visible spectrum, red -> violet -> red
+    float tri = 1.0 - abs(1.0 - 2.0 * fract(t * 0.5));
+    return hsv2rgb(vec3(0.83 * tri, 0.85, 1.0));
+  }
+  vec3 c, d;
+  if (uPalette == 1) { c = vec3(1.0); d = vec3(0.0, 0.1, 0.2); }
+  else if (uPalette == 2) { c = vec3(1.0, 1.0, 0.5); d = vec3(0.8, 0.9, 0.3); }
+  else { c = vec3(1.0, 0.7, 0.4); d = vec3(0.0, 0.15, 0.2); }
+  return 0.5 + 0.5 * cos(6.28318 * (c * t + d));
+}
+vec3 colorAt(ivec2 tc) {
+  float v = texelFetch(uNu, clamp(tc, ivec2(0), uTexMax), 0).r;
+  if (v < 0.0) return vec3(0.0);
+  // histogram rank spreads the palette over the view's detail; a gentle log term adds soft bands
+  // so smooth regions (far from the boundary) show gradients instead of one flat colour
+  // fixed bands count from the view's lowest iteration count (uQ0, smoothed) on a log scale: a deep view
+  // then gets the same colour range as a shallow one, and neighbouring pixels that differ by dozens of
+  // iterations (common deep down) still get neighbouring colours instead of confetti
+  float t = (uMode == 0) ? (rankOf(v) + 0.12 * log2(v + 1.0)) * uCycles : 2.0 * log2(max(v - uQ0, 0.0) + 1.0) * uCycles;
+  return pal(t + uPhase);
+}
+void main() {
+  if (uTexScale.x > 0.99) { outColor = vec4(colorAt(ivec2(gl_FragCoord.xy)), 1.0); return; }
+  // Reduced-resolution preview: blend the four nearest samples so motion looks soft, not blocky.
+  vec2 p = gl_FragCoord.xy * uTexScale - 0.5;
+  ivec2 i = ivec2(floor(p)); vec2 f = p - floor(p);
+  vec3 c = mix(mix(colorAt(i), colorAt(i + ivec2(1, 0)), f.x), mix(colorAt(i + ivec2(0, 1)), colorAt(i + ivec2(1, 1)), f.x), f.y);
+  outColor = vec4(c, 1.0);
+}`;
+
+function compile(type, src) {
+  const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) fail('Shader error:\n' + gl.getShaderInfoLog(sh));
+  return sh;
+}
+function program(fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) fail('Link error:\n' + gl.getProgramInfoLog(p));
+  const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, ''); u[name] = gl.getUniformLocation(p, name); }
+  return { p, u };
+}
+// Frame reuse (XaoS-style), light passes. Each stored sample remembers where exactly it was
+// computed (offset from its pixel centre). A pixel maps into the previous frame and takes the
+// nearest of the 3x3 surrounding samples; within 0.7 px it is kept, otherwise it is stale.
+// Pass 0 writes the reprojected frame (stale pixels get a stand-in); pass 1 marks the stale
+// pixels picked for recomputing this frame in the stencil buffer (everything else discards).
+// They are two separate programs: Apple's shader compiler mis-compiled the combined version
+// (with discard in one branch it took the "stale" path even when stale was false).
+const REUSE_FS = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uPrev, uLow;
+uniform vec2 uRes, uShift, uLowScale; uniform float uK, uSel;
+uniform ivec2 uLowMax; uniform int uFrame, uIterChanged, uMaxIter, uHasLow;
+out vec4 o;
+float hash(ivec2 p, int f) {
+  uint x = uint(p.x) * 1973u + uint(p.y) * 9277u + uint(f) * 26699u;
+  x = (x ^ 61u) ^ (x >> 16); x *= 9u; x ^= x >> 4; x *= 0x27d4eb2du; x ^= x >> 15;
+  return float(x & 0xFFFFFFu) / 16777216.0;
+}
+void main() {
+  vec2 p = gl_FragCoord.xy;
+  vec2 q = (p - 0.5 * uRes) * uK + 0.5 * uRes + uShift;           // this pixel in old pixel coordinates
+  // 3x3 neighbourhood: reused samples sit at their exact (jittered) positions, so the nearest one
+  // can live one texel further out than the 2x2 around q
+  ivec2 b = ivec2(floor(q)) - 1, mx = ivec2(uRes) - 1;
+  vec4 best = vec4(-1.0, 0.0, 0.0, 0.0); vec2 bestOff = vec2(0.0); float bd = 1e9;
+  float goodNu = -1.0, gd = 1e9; vec2 goodOff = vec2(0.0);        // nearest properly computed sample
+  for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) {
+    ivec2 t = clamp(b + ivec2(i, j), ivec2(0), mx);
+    vec4 s = texelFetch(uPrev, t, 0);
+    vec2 sp = ((vec2(t) + 0.5 + s.yz) - 0.5 * uRes - uShift) / uK + 0.5 * uRes;   // sample in new pixels
+    vec2 off = sp - p; float d = max(abs(off.x), abs(off.y));
+    if (d < bd) { bd = d; best = s; bestOff = off; }
+    if (s.w > 0.5 && d < gd) { gd = d; goodNu = s.x; goodOff = off; }
+  }
+  // Kept if a properly computed sample lies within 0.7 px. (Judging by the nearest sample of any
+  // kind let stand-ins, stored at pixel centres, win and spread staleness frame after frame.)
+  // A higher iteration limit can only change pixels shown as inside.
+  bool stale = gd > 0.7 || (uIterChanged == 1 && goodNu < 0.0);
+#ifdef SELECT_PASS
+  if (!stale || hash(ivec2(p), uFrame) >= uSel) discard;
+  o = vec4(0.0);
+#else
+  if (!stale) { o = vec4(goodNu, goodOff, 1.0); return; }
+  // stand-in: a nearby computed sample; else the tiny preview (when drawn this frame); else the old value.
+  // Never a copy of another stand-in when better exists, so placeholders cannot smear into streaks.
+  float v = gd < 1.5 ? goodNu : best.x;
+  if (gd >= 1.5 && uHasLow == 1) {
+    // entering from outside the old frame: the low-res preview, sampled bilinearly (soft, not
+    // blocky); its unknown (-2) and interior (-1) samples are never blended.
+    vec2 lp = p * uLowScale - 0.5; ivec2 l0 = ivec2(floor(lp)); vec2 lf = lp - floor(lp);
+    float a = texelFetch(uLow, clamp(l0, ivec2(0), uLowMax), 0).r, b2 = texelFetch(uLow, clamp(l0 + ivec2(1, 0), ivec2(0), uLowMax), 0).r;
+    float c = texelFetch(uLow, clamp(l0 + ivec2(0, 1), ivec2(0), uLowMax), 0).r, d = texelFetch(uLow, clamp(l0 + ivec2(1, 1), ivec2(0), uLowMax), 0).r;
+    if (min(min(a, b2), min(c, d)) >= 0.0) v = mix(mix(a, b2, lf.x), mix(c, d, lf.x), lf.y);
+    else { float n = texelFetch(uLow, clamp(ivec2(floor(p * uLowScale)), ivec2(0), uLowMax), 0).r; if (n > -1.5) v = n; }
+  }
+  if (uK < 1.0) {
+    // zooming in: the stand-in is the previous frame magnified smoothly (bilinear in nu), so
+    // detail fades in as pixels are computed instead of nearest samples repeating as streaks.
+    // Next to interior (black) samples the nearest value is kept, so the set's edge stays clean.
+    vec2 qc = q - 0.5; ivec2 i0 = ivec2(floor(qc)); vec2 f = qc - floor(qc);
+    float a = texelFetch(uPrev, clamp(i0, ivec2(0), mx), 0).x, b2 = texelFetch(uPrev, clamp(i0 + ivec2(1, 0), ivec2(0), mx), 0).x;
+    float c = texelFetch(uPrev, clamp(i0 + ivec2(0, 1), ivec2(0), mx), 0).x, d = texelFetch(uPrev, clamp(i0 + ivec2(1, 1), ivec2(0), mx), 0).x;
+    if (min(min(a, b2), min(c, d)) >= 0.0) v = mix(mix(a, b2, f.x), mix(c, d, f.x), f.y);
+  }
+  o = vec4(v, 0.0, 0.0, 0.0);
+#endif
+}`;
+
+// Measures how much of the frame store is stale: samples it on a coarse grid.
+const STALE_FS = `#version 300 es
+precision highp float; precision highp sampler2D;
+uniform sampler2D uAcc; uniform vec2 uStep;
+out vec4 o;
+void main() { o = vec4(texelFetch(uAcc, ivec2(gl_FragCoord.xy * uStep), 0).a < 0.5 ? 1.0 : 0.0, 0.0, 0.0, 1.0); }`;
+const fastProg = program(iterShader(false)), preciseProg = program(iterShader(true)), colorProg = program(COLOR_FS), staleProg = program(STALE_FS), reuseProg = program(REUSE_FS),
+  selectProg = program(REUSE_FS.replace('out vec4 o;', '#define SELECT_PASS 1\nout vec4 o;'));
+gl.bindVertexArray(gl.createVertexArray());
+
+/* ---------------------------------------------------------------- render targets */
+function setNearest() {
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+function target(w, h, fmt) {
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  if (fmt === 'rgba') gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, w, h, 0, gl.RED, gl.FLOAT, null);
+  setNearest();
+  const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  return { tex, fb, w, h };
+}
+const SW = 64, SH = 36;                      // probe grid: colour histogram, iteration budget, cost
+let low = null, acc = [], accCur = 0, accValid = false, stencilRB = null; const probe = target(SW, SH, 'rgba');
+const probeBuf = new Float32Array(SW * SH * 4);
+const GW = 96, GH = 54, staleGrid = target(GW, GH, 'rgba'), staleBuf = new Float32Array(GW * GH * 4);
+/* Asynchronous read-backs. A synchronous readPixels makes the CPU wait for the GPU to finish
+   everything queued, which made frames land unevenly (16 / 33 / 50 ms): visible as stutter.
+   Instead the GPU copies into a pixel buffer, a fence marks when that is done, and the data is
+   picked up a frame or two later without anyone waiting. */
+const reads = [], pboPool = [];
+function asyncRead(t, w, h, kind, cb) {
+  if (reads.filter((r) => r.kind === kind).length >= 3) return;          // never pile up
+  const bytes = w * h * 16;
+  let pbo = pboPool.find((b) => !b.busy && b.bytes === bytes);
+  if (!pbo) { pbo = { buf: gl.createBuffer(), bytes, busy: false }; pboPool.push(pbo); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo.buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ); }
+  pbo.busy = true;
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo.buf);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, 0);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  reads.push({ kind, pbo, w, h, cb, sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), born: tick });
+  gl.flush();
+}
+function pollReads() {
+  // Chrome's getBufferSubData waits for ALL work queued on the GPU so far (newer frames too). While
+  // moving, the data is fetched only when no frames are in flight, or after ~0.5 s at the latest;
+  // when the view is still, at once.
+  for (let i = 0; i < reads.length; i++) {
+    const r = reads[i], st = gl.clientWaitSync(r.sync, 0, 0);
+    if (st !== gl.ALREADY_SIGNALED && st !== gl.CONDITION_SATISFIED) continue;
+    if (lastWasMove && frameFences.length > 0 && tick - r.born < 30) continue;
+    const arr = new Float32Array(r.w * r.h * 4);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, r.pbo.buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, arr); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    gl.deleteSync(r.sync); r.pbo.busy = false; reads.splice(i--, 1);
+    r.cb(arr);
+  }
+}
+// GPU time of a draw, measured as fence latency. (Timer queries exist in Chrome, but on Apple
+// GPUs via ANGLE/Metal they reported several times the real time, so they are not used.)
+const timerExt = null;
+const timers = [];
+function gpuTimed(kind, draw, cb) {
+  if (timerExt) {
+    const q = gl.createQuery(); gl.beginQuery(timerExt.TIME_ELAPSED_EXT, q); draw(); gl.endQuery(timerExt.TIME_ELAPSED_EXT);
+    timers.push({ kind, q, cb });
+  } else {
+    const t0 = performance.now(); draw();
+    timers.push({ kind, sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t0, cb });
+  }
+  gl.flush();
+}
+const timerPending = (kind) => timers.some((t) => t.kind === kind);
+function pollTimers() {
+  for (let i = 0; i < timers.length; i++) {
+    const t = timers[i];
+    if (t.q) {
+      if (!gl.getQueryParameter(t.q, gl.QUERY_RESULT_AVAILABLE)) continue;
+      const ns = gl.getQueryParameter(t.q, gl.QUERY_RESULT), bad = gl.getParameter(timerExt.GPU_DISJOINT_EXT);
+      gl.deleteQuery(t.q); timers.splice(i--, 1);
+      if (!bad) t.cb(ns / 1e6);
+    } else {
+      const st = gl.clientWaitSync(t.sync, 0, 0);
+      if (st !== gl.ALREADY_SIGNALED && st !== gl.CONDITION_SATISFIED) continue;
+      gl.deleteSync(t.sync); timers.splice(i--, 1); t.cb(performance.now() - t.t0);
+    }
+  }
+}
+function measureStale(t) {                   // share of stale pixels in a frame store (coarse grid, async)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, staleGrid.fb); gl.viewport(0, 0, GW, GH); gl.useProgram(staleProg.p);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.uniform1i(staleProg.u.uAcc, 0);
+  gl.uniform2f(staleProg.u.uStep, W / GW, H / GH);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  asyncRead(staleGrid, GW, GH, 'stale', (arr) => {
+    let n = 0; for (let i = 0; i < GW * GH; i++) n += arr[i * 4];
+    staleMeas = n / (GW * GH);
+  });
+}
+function freeTarget(t) { if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } }
+
+function resize() {
+  // Retina: 1.5x is sharp and ~44% cheaper than 2x. Phones: 1x (a small screen hides it; 4-9x fewer pixels)
+  dpr = Math.min(window.devicePixelRatio || 1, TOUCH ? 1 : 1.5);
+  const nW = Math.max(1, Math.round(innerWidth * dpr)), nH = Math.max(1, Math.round(innerHeight * dpr));
+  if (nW === W && nH === H && low) return;
+  const keepWidth = s + Math.log2(W);       // keep the same view width on resize
+  W = canvas.width = nW; H = canvas.height = nH;
+  canvas.style.width = innerWidth + 'px'; canvas.style.height = innerHeight + 'px';   // iOS: 100vh is not innerHeight
+  freeTarget(low); acc.forEach(freeTarget);
+  low = target(W, H);
+  acc = [target(W, H, 'rgba'), target(W, H, 'rgba')]; accValid = false;
+  if (stencilRB) gl.deleteRenderbuffer(stencilRB);
+  stencilRB = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, stencilRB);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, W, H);
+  // both frame stores share the stencil (without one the masked pass would run everywhere)
+  for (const t of acc) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, stencilRB); }
+  s0 = startScale();
+  if (cx !== 0n || cy !== 0n || s !== 0) { s = keepWidth - Math.log2(W); normalizePrec(); }
+  lastKey = '';
+}
+
+/* ---------------------------------------------------------------- rendering */
+let rs = 0.5, lastKey = '', lastWasMove = false;
+let lowW = 1, lowH = 1, refineRow = 0, refineCol = 0, refineDone = true;
+// Work (shader loop steps) allowed per draw call, so no single call can trip the GPU watchdog.
+// Halved after every GPU reset in this tab (remembered across the automatic reload).
+const TRACE = /[?&]trace\b/.test(location.search);       // ?trace: log every heavy draw (for debugging)
+// resetScale: halved after each GPU reset (kept for the browser session). Work budgets (in steps) were
+// tuned on a fast laptop GPU, so a phone also starts them at 15%; time targets only follow resetScale
+// (frame-time feedback already measures the device, and can't time anything shorter than one frame).
+const resetScale = (() => { try { return Number(sessionStorage.getItem('mbBudget')) || 1; } catch (_) { return 1; } })();
+const budgetScale = resetScale * (TOUCH ? 0.15 : 1);
+const FAST_BUDGET = 3e8 * budgetScale, PRECISE_BUDGET = 3e7 * budgetScale;
+let iterHeld = false;                         // automatic iteration limit held back (too costly here)
+let costFast = 100;                          // mean steps per pixel, measured on the probe grid
+let refinePx = 4096;                         // precise pixels per draw, tuned from measured time
+const REFINE_TARGET_MS = 35;
+const Q = new Float32Array(65); let haveQ = false, lastQKey = '';
+const syncBuf = new Float32Array(4);
+let staleMeas = 0;   // measured share of stale pixels (pixels past the step cap never finish, which the model misses)
+let accView = null, accMaxIter = 0, backlog = 1, lastSel = 0, frameNo = 0, lastMode = 'cold', reuseBudget = 1.5e7, staleNow = 1, reuseMs = 0, reuseT0 = 0, refineGen = 0;
+// Motion pace: when part of the picture is still waiting to be computed, dives and the voyage
+// slow down (to 30% at most) instead of losing sharpness; full speed once caught up.
+// A dive is also held to what the GPU can actually compute: zooming in by ds octaves needs about
+// 2 ln2 ds of the screen recomputed, so with A affordable pixels per second the dive can go at most
+// A / (2 ln2 W H) octaves per second (the same rule as the voyage home). In very costly places
+// (thousands of steps per pixel near deep minibrots) it slows right down instead of breaking up.
+const pace = () => {
+  const stale = Math.max(0.35, Math.min(1, 1 - (staleNow - 0.25) * 1.5));
+  if (!autoZoom || voyage || lastMode !== 'reuse') return stale;
+  const perSec = (reuseBudget / Math.max(1, costFastS)) * Math.min(120, Math.max(20, fps));
+  const allowed = perSec / (2 * Math.LN2 * W * H);
+  return Math.max(0.03, Math.min(stale, allowed / Math.max(0.05, speed)));
+};
+function accSnap() { accView = { cx, cy, prec, s }; }
+// Passes 1 and 2 of a reused frame: reproject into the other store, then stencil the pixels to recompute.
+function reuseFrame(T, sel, iterChanged, lw, lh, maxIter, hasLow) {
+  const t = acc[1 - accCur];
+  const setup = (pr) => {
+    const u = pr.u; gl.useProgram(pr.p);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, acc[accCur].tex); gl.uniform1i(u.uPrev, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, low.tex); gl.uniform1i(u.uLow, 1);
+    gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uShift, T.sx, T.sy); gl.uniform1f(u.uK, T.k);
+    gl.uniform2f(u.uLowScale, lw / W, lh / H); gl.uniform2i(u.uLowMax, lw - 1, lh - 1);
+    gl.uniform1f(u.uSel, sel); gl.uniform1i(u.uFrame, frameNo); gl.uniform1i(u.uIterChanged, iterChanged ? 1 : 0);
+    gl.uniform1i(u.uMaxIter, maxIter); gl.uniform1i(u.uHasLow, hasLow ? 1 : 0);
+  };
+  gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, W, H);
+  setup(reuseProg);                                            // pass 1: reproject (colour)
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.clearStencil(0); gl.clear(gl.STENCIL_BUFFER_BIT);         // pass 2: stencil the pixels to recompute
+  gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.ALWAYS, 1, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+  gl.colorMask(false, false, false, false);
+  setup(selectProg);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.colorMask(true, true, true, true); gl.disable(gl.STENCIL_TEST);
+  gl.flush();
+}
+function accTransform() {                    // previous frame -> this one: pixel-size ratio and shift (old px)
+  const P = Math.max(prec, accView.prec);
+  const dx = (cx << BigInt(P - prec)) - (accView.cx << BigInt(P - accView.prec));
+  const dy = (cy << BigInt(P - prec)) - (accView.cy << BigInt(P - accView.prec));
+  return { k: pow2(s - accView.s), sx: bigToNum(dx, -P - accView.s), sy: bigToNum(dy, -P - accView.s) };
+}
+
+const drawFences = []; let drawFenceDone = 0;   // test log: when each draw finished on the GPU
+function pollDrawFences(now) {              // appends the draw's GPU time in ms (to ~1 frame) to its log entry
+  while (drawFences.length) {
+    const f = drawFences[0], st = gl.clientWaitSync(f.sync, 0, 0);
+    if (st !== gl.ALREADY_SIGNALED && st !== gl.CONDITION_SATISFIED) break;
+    drawFences.shift(); gl.deleteSync(f.sync);
+    f.ent.push(Math.round(now - Math.max(f.t0, drawFenceDone))); drawFenceDone = now;
+  }
+}
+const drawLog = [];   // the last draws [time, frame, pixels, cap, precise, mode, cost, maxIter, bla, probe], kept for a context loss
+function drawIter(t, vw, vh, pixX, pixY, F, sc, precise = false, cap = STEP_CAPS.preview, o2 = {}) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
+  gl.viewport(0, 0, vw, vh);
+  if (sc) { gl.enable(gl.SCISSOR_TEST); gl.scissor(sc[0], sc[1], sc[2], sc[3]); }
+  const pr = precise ? preciseProg : fastProg, u = pr.u, f = Math.fround;
+  gl.useProgram(pr.p);
+  const sInt = Math.floor(s), sf = pow2(s - sInt), o = F.off;
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, refTex); gl.uniform1i(u.uRef, 0);
+  gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uPixScale, pixX, pixY);
+  gl.uniform4f(u.uOffset, f(o[0]), f(o[1]), f(o[0] - f(o[0])), f(o[1] - f(o[1])));
+  gl.uniform2f(u.uSFrac, f(sf), f(sf - f(sf))); gl.uniform1i(u.uSInt, sInt);
+  gl.uniform1i(u.uMaxIter, F.maxIter); gl.uniform1i(u.uRefLen, ref.len);
+  gl.uniform1i(u.uStepCap, cap); if (u.uPreciseCap) gl.uniform1i(u.uPreciseCap, cap);
+  if (u.uZero) gl.uniform1ui(u.uZero, 0);
+  const tb = F.bla && F.bla.tables[precise ? 1 : 0];
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, blaTex[precise ? 1 : 0]); gl.uniform1i(u.uBla, 1);
+  gl.uniform1i(u.uLevels, tb ? tb.counts.length : 0);
+  gl.uniform1i(u.uOutSteps, o2.steps ? 1 : 0);
+  if (o2.mode === 3) { gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 1, 0xff); gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP); }
+  if (!o2.mode) {                    // no previous frame used: unbind its slots, so a texture left there
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);   // from an earlier pass can never
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null);   // be the target too (WebGL then
+  }                                                                       // rejects the draw: feedback loop)
+  if (u.uMode) {
+    gl.uniform1i(u.uMode, o2.mode || 0);
+    if (o2.mode) {
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, o2.prev); gl.uniform1i(u.uPrev, 2);
+      gl.uniform1f(u.uK, o2.k); gl.uniform2f(u.uShift, o2.shift[0], o2.shift[1]);
+      gl.uniform1f(u.uSel, o2.sel || 0); gl.uniform1i(u.uFrame, o2.frame || 0); gl.uniform1i(u.uIterChanged, o2.iterChanged ? 1 : 0);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, (o2.low || low).tex); gl.uniform1i(u.uLow, 3);
+      gl.uniform2f(u.uLowScale, o2.lowScale ? o2.lowScale[0] : 0, o2.lowScale ? o2.lowScale[1] : 0);
+      gl.uniform2i(u.uLowMax, o2.lowMax ? o2.lowMax[0] : 0, o2.lowMax ? o2.lowMax[1] : 0);
+    }
+  }
+  const trSync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, syncBuf);   // waits for the GPU
+  const tr0 = TRACE ? (trSync(), performance.now()) : 0;
+  drawLog.push([Math.round(performance.now()), frameNo, sc ? sc[2] * sc[3] : vw * vh, cap, precise ? 1 : 0, o2.mode || 0, Math.round(costFast), F.maxIter, F.bla ? 1 : 0, o2.steps ? 1 : 0]);
+  if (drawLog.length > 80) drawLog.shift();
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (PHONE_LOG) drawFences.push({ sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), ent: drawLog[drawLog.length - 1], t0: performance.now() });
+  if (TRACE) { trSync(); console.log('draw', JSON.stringify({ ms: +(performance.now() - tr0).toFixed(1), px: sc ? sc[2] * sc[3] : vw * vh, cap, precise, mode: o2.mode || 0, cost: Math.round(costFast), mi: F.maxIter, lastSel: +lastSel.toFixed(4), bla: !!F.bla })); }
+  gl.disable(gl.SCISSOR_TEST); gl.disable(gl.STENCIL_TEST);
+  gl.flush();   // submit now: each heavy draw gets its own GPU command buffer (and its own time limit)
+}
+function readProbe(F, precise) {
+  drawIter(probe, SW, SH, W / SW, H / SH, F, null, precise, STEP_CAPS.probe, { steps: true });
+  gl.readPixels(0, 0, SW, SH, gl.RGBA, gl.FLOAT, probeBuf);
+  let st = 0; for (let i = 0; i < SW * SH; i++) st += probeBuf[i * 4 + 1];
+  return Math.max(1, st / (SW * SH));
+}
+function updateHistogram(F) {                 // draw the probe now, analyse it when the data arrives
+  // In costly places (deep minibrot surroundings) every probe pixel runs up to the cap, one long
+  // chain of dependent steps, and an 8,000-step probe was followed by a Metal "GPU Hang" each time.
+  // There the cap matches the other draws; pixels past it simply count as unfinished.
+  const cap = costFastS > 1000 ? Math.min(3000, STEP_CAPS.probe) : STEP_CAPS.probe;
+  drawIter(probe, SW, SH, W / SW, H / SH, F, null, false, cap, { steps: true });
+  const mi = F.maxIter, rid = ref.id, view = { cx, cy, prec, s };
+  asyncRead(probe, SW, SH, 'probe', (arr) => { probeBuf.set(arr); if (analyseProbe(mi, rid) !== false) findRefCand(mi, rid, view, cap); });
+}
+function findRefCand(maxIter, refId, view, cap) {
+  let best = -1, bi = -1;
+  for (let i = 0; i < SW * SH; i++) {
+    const v = probeBuf[i * 4], steps = probeBuf[i * 4 + 1];
+    const it = v >= 0 ? v : steps < cap ? 2 * maxIter : -1;   // finished without escaping: best of all
+    if (it > best) { best = it; bi = i; }
+  }
+  if (bi < 0) return;
+  const px = ((bi % SW) + 0.5) * W / SW - W / 2, py = (Math.floor(bi / SW) + 0.5) * H / SH - H / 2;
+  refCand = { x: view.cx + numToBig(px, view.s + view.prec), y: view.cy + numToBig(py, view.s + view.prec), p: view.prec, iter: best, refId };
+}
+// A probe whose cost is far below the running average is held back once and believed only if the
+// next probe agrees. Deep in minibrot surroundings a bad probe once read ~1 step/pixel instead of
+// ~2,300: the frame-reuse pass then recomputed the whole frame at once and the GPU hung.
+let probeSuspect = false;
+const suspects = [];
+function analyseProbe(maxIter, refId) {
+  let st = 0, mx = 0, esc = 0; for (let i = 0; i < SW * SH; i++) { st += probeBuf[i * 4 + 1]; mx = Math.max(mx, probeBuf[i * 4 + 1]); if (probeBuf[i * 4] >= 0) esc++; }
+  const c = Math.max(1, st / (SW * SH));
+  if (costFastS > 200 && c < costFastS / 8 && !probeSuspect) {
+    probeSuspect = true;
+    suspects.push({ t: Math.round(performance.now()), c: +c.toFixed(2), S: Math.round(costFastS), mx, esc, mi: maxIter, rid: refId, ref: ref && ref.id, bla: bla && bla.refId, f: frameNo });
+    if (suspects.length > 20) suspects.shift();
+    return false;
+  }
+  probeSuspect = false;
+  costFast = c;
+  costFastS = costFastS ? costFastS + (costFast - costFastS) * 0.3 : costFast;
+  const v = [];
+  for (let i = 0; i < SW * SH; i++) if (probeBuf[i * 4] >= 0) v.push(probeBuf[i * 4]);
+  v.sort((a, b) => a - b);
+
+  // Iteration budget follows the view: if the slowest escaping pixels are near the limit, or
+  // nothing escapes at all, there is detail hidden in the black, so raise the limit.
+  const cur = Math.max(baseIterations(), iterAuto);          // budget before the user's multiplier
+  const interior = 1 - v.length / (SW * SH);
+  let want = cur;
+  // nothing escapes: raise the limit, unless pixels already finish early (interior detected)
+  if (v.length === 0) want = costFast < 0.3 * maxIter ? cur : cur * 2;
+  else {
+    // Raise only if a real share of pixels (0.5%) escapes in the top half of the range: a few
+    // boundary pixels always escape just under any limit and must not drive it up forever.
+    let nearLimit = 0; for (const x of v) if (x > 0.5 * maxIter) nearLimit++;
+    const p99 = v[Math.floor(0.99 * (v.length - 1))] / iterMul;
+    if (nearLimit > 0.005 * SW * SH) want = cur * 1.5;
+    else if (p99 * 3 < cur * 0.6) want = Math.max(p99 * 3, cur * 0.7);   // lower gently: every change costs a recompute
+  }
+  // Mostly black AND what does escape escapes far below the limit: the black is real interior,
+  // so don't keep chasing the few slow edge pixels (that runaway used to overload the GPU).
+  if (interior > 0.5 && v.length > 0 && v[v.length >> 1] < 0.25 * maxIter) want = Math.min(want, Math.max(cur, baseIterations() * 4));
+  if (voyage) want = Math.min(want, cur);                                              // pulling back never needs more
+  // Safety stop: past ~2,500 steps per pixel (deep minibrot surroundings) a higher limit only makes
+  // every pixel dearer, and the GPU, already near saturation, can be reset by macOS. The limit then
+  // stops rising on its own; + raises it by hand.
+  iterHeld = want > cur && costFastS > 2500;
+  if (iterHeld) want = cur;
+  want = Math.min(ITER_CAP / iterMul, Math.max(want, baseIterations()));
+  if (Math.abs(want - cur) / cur > 0.2) iterAuto = want;
+
+  if (v.length < 16) return;
+  // Ease towards the new distribution while moving (no flicker), but jump straight to it when
+  // the iteration limit or the reference changed: then the old distribution is simply stale.
+  const qKey = `${maxIter},${refId}`;
+  // ease to the new distribution (no visible colour pulses); jump only when still and the old one is stale
+  const a = !haveQ ? 1 : (voyage || lastWasMove) ? 0.25 : qKey === lastQKey ? 0.3 : 1;
+  lastQKey = qKey;
+  for (let k = 0; k <= 64; k++) {
+    const fi = k / 64 * (v.length - 1), i = Math.floor(fi), q = v[i] + (v[Math.min(i + 1, v.length - 1)] - v[i]) * (fi - i);
+    Q[k] += (q - Q[k]) * a;
+    if (k > 0 && Q[k] < Q[k - 1]) Q[k] = Q[k - 1];
+  }
+  haveQ = true; rankDirty = true;
+}
+/* Histogram colouring as a lookup texture. The 65 quantiles Q map nu to its rank in the view
+   (0..1). That mapping is sampled at RANK_N bins spaced evenly in log(nu - Q0 + 1), so dense,
+   heavy-tailed iteration counts keep fine resolution, and stored as a filterable R16F texture. */
+const rankTex = gl.createTexture(), rankData = new Float32Array(RANK_N);
+let rankDirty = true, rankSpan = 1;
+function buildRankLUT() {
+  rankDirty = false;
+  rankSpan = Math.log(Math.max(Q[64] - Q[0], 1e-6) + 1);
+  for (let i = 0; i < RANK_N; i++) {
+    const v = Q[0] + Math.exp(i / (RANK_N - 1) * rankSpan) - 1;
+    let lo = 0, hi = 64;
+    if (v <= Q[0]) { rankData[i] = 0; continue; }
+    if (v >= Q[64]) { rankData[i] = 1; continue; }
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (Q[mid] <= v) lo = mid; else hi = mid; }
+    const a = Q[lo], b = Q[hi];
+    rankData[i] = (lo + (b > a ? (v - a) / (b - a) : 0)) / 64;
+  }
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, rankTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, RANK_N, 1, 0, gl.RED, gl.FLOAT, rankData);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+function drawColor(t, texScaleX, texScaleY, maxX, maxY, scissorH) {
+  if (rankDirty) buildRankLUT();       // before any binding: the rebuild must not disturb the image's texture unit
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  if (scissorH !== undefined) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, W, scissorH); }
+  gl.useProgram(colorProg.p);
+  const u = colorProg.u;
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.uniform1i(u.uNu, 0);
+  gl.uniform2f(u.uTexScale, texScaleX, texScaleY); gl.uniform2i(u.uTexMax, maxX, maxY);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, rankTex); gl.uniform1i(u.uRank, 1);
+  gl.uniform1f(u.uQ0, Q[0]); gl.uniform1f(u.uLogSpan, rankSpan);
+  gl.uniform1f(u.uCycles, cycles); gl.uniform1f(u.uPhase, phase);
+  gl.uniform1i(u.uPalette, palette); gl.uniform1i(u.uMode, colorMode);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.disable(gl.SCISSOR_TEST);
+}
+
+/* ---------------------------------------------------------------- input */
+const mouse = { x: 0, y: 0, inside: false }; let drag = null;
+canvas.addEventListener('mousemove', (e) => {
+  const x = e.clientX * dpr, y = e.clientY * dpr;
+  if (drag) {
+    const dx = -(x - drag.x), dy = (y - drag.y), t = performance.now(), dtm = Math.max(1, t - drag.t);
+    pan(dx, dy);
+    drag.vx += (dx / dtm * 1000 - drag.vx) * 0.4; drag.vy += (dy / dtm * 1000 - drag.vy) * 0.4;   // px/s, smoothed
+    drag.x = x; drag.y = y; drag.t = t;
+  }
+  mouse.x = x; mouse.y = y; mouse.inside = true;
+});
+canvas.addEventListener('mouseenter', () => { mouse.inside = true; });
+canvas.addEventListener('mouseleave', () => { mouse.inside = false; drag = null; canvas.classList.remove('dragging'); });
+canvas.addEventListener('mousedown', (e) => { stopVoyage(); flingX = flingY = 0; drag = { x: e.clientX * dpr, y: e.clientY * dpr, t: performance.now(), vx: 0, vy: 0 }; canvas.classList.add('dragging'); });
+addEventListener('mouseup', () => {
+  if (drag && performance.now() - drag.t < 80) { flingX = drag.vx; flingY = drag.vy; }   // released while moving: coast
+  drag = null; canvas.classList.remove('dragging');
+});
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault(); stopVoyage();
+  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  wheelAt = [e.clientX * dpr - W / 2, H / 2 - e.clientY * dpr];
+  wheelLeft = Math.max(-4, Math.min(4, wheelLeft + dy * 0.0025));
+}, { passive: false });
+canvas.addEventListener('dblclick', toggleFullscreen);
+
+/* ---------------------------------------------------------------- touch */
+// One finger held still: dive toward it (it steers while it moves; lifting it halts the dive).
+// One finger moved at once: pan, and coast when let go. Two fingers: pinch to zoom, move to pan.
+// Double tap: zoom in 4x there. Two-finger tap: zoom out 4x.
+// Touch events (not pointer events) so that preventDefault also stops the emulated mouse events.
+const touch = { mode: null, id: -1, x0: 0, y0: 0, t0: 0, timer: 0, startedDive: false, pinch: null, lastTap: null, two: null };
+const HOLD_MS = 220, SLOP = 12;
+const tpos = (t) => [t.clientX * dpr, t.clientY * dpr];
+function touchEndDive() {
+  if (touch.mode === 'dive') { if (touch.startedDive) autoZoom = false; mouse.inside = false; updateBar(); }
+}
+function pinchState(ts) {
+  const a = tpos(ts[0]), b = tpos(ts[1]);
+  return { mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])) };
+}
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault(); stopVoyage(); flingX = flingY = 0;
+  if (hud.classList.contains('hidden')) helpTouch.classList.add('hidden');   // the first-visit hint goes on first touch
+  const ts = e.touches;
+  clearTimeout(touch.timer);
+  if (ts.length === 1) {
+    const [x, y] = tpos(ts[0]);
+    Object.assign(touch, { mode: 'pending', id: ts[0].identifier, x0: x, y0: y, t0: performance.now(), startedDive: false, two: null });
+    touch.timer = setTimeout(() => {                              // held still: dive toward the finger
+      if (touch.mode !== 'pending') return;
+      touch.mode = 'dive'; touch.startedDive = !autoZoom; autoZoom = true;
+      mouse.x = touch.x0; mouse.y = touch.y0; mouse.inside = true; updateBar();
+    }, HOLD_MS);
+  } else if (ts.length === 2) {
+    touchEndDive(); drag = null;
+    touch.mode = 'pinch'; touch.pinch = pinchState(ts);
+    if (!touch.two) touch.two = { t: performance.now(), moved: 0 };   // for a two-finger tap
+  }
+}, { passive: false });
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  const ts = e.touches;
+  if (touch.mode === 'pinch' && ts.length >= 2) {
+    const p = pinchState(ts), q = touch.pinch;
+    pan(-(p.mx - q.mx), p.my - q.my);
+    zoomAt(p.mx - W / 2, H / 2 - p.my, -Math.log2(p.d / q.d));
+    if (touch.two) touch.two.moved += Math.hypot(p.mx - q.mx, p.my - q.my) + Math.abs(p.d - q.d);
+    touch.pinch = p; return;
+  }
+  if (ts.length !== 1) return;
+  const [x, y] = tpos(ts[0]);
+  if (touch.mode === 'pending' && Math.hypot(x - touch.x0, y - touch.y0) > SLOP * dpr) {
+    clearTimeout(touch.timer); touch.mode = 'pan';
+    drag = { x: touch.x0, y: touch.y0, t: performance.now(), vx: 0, vy: 0 };
+  }
+  if (touch.mode === 'pan' && drag) {
+    const dx = -(x - drag.x), dy = (y - drag.y), t = performance.now(), dtm = Math.max(1, t - drag.t);
+    pan(dx, dy);
+    drag.vx += (dx / dtm * 1000 - drag.vx) * 0.4; drag.vy += (dy / dtm * 1000 - drag.vy) * 0.4;
+    drag.x = x; drag.y = y; drag.t = t;
+    if (touch.two) touch.two.moved += Math.hypot(dx, dy);
+  } else if (touch.mode === 'dive') { mouse.x = x; mouse.y = y; }
+}, { passive: false });
+function touchEnd(e) {
+  e.preventDefault();
+  const now = performance.now(), left = e.touches.length;
+  clearTimeout(touch.timer);
+  if (touch.mode === 'pinch') {
+    if (left === 1) {                                             // one finger stays: carry on as a pan
+      const [x, y] = tpos(e.touches[0]);
+      touch.mode = 'pan'; drag = { x, y, t: now, vx: 0, vy: 0 }; return;
+    }
+    if (left === 0) touch.mode = null;
+  }
+  if (left > 0) return;
+  // two fingers down and up again quickly, barely moving: a two-finger tap
+  const two = touch.two; touch.two = null;
+  if (two && now - two.t < 350 && two.moved < 20 * dpr) {
+    wheelAt = [0, 0]; wheelLeft = Math.min(4, wheelLeft + 2); drag = null; touch.mode = null; return;
+  }
+  if (touch.mode === null) return;
+  if (touch.mode === 'pending') {                                 // a tap
+    const tap = { x: touch.x0, y: touch.y0, t: now };
+    const prev = touch.lastTap;
+    if (prev && now - prev.t < 320 && Math.hypot(tap.x - prev.x, tap.y - prev.y) < 40 * dpr) {
+      wheelAt = [tap.x - W / 2, H / 2 - tap.y]; wheelLeft = Math.max(-4, wheelLeft - 2);   // double tap: 4x in
+      touch.lastTap = null;
+    } else touch.lastTap = tap;
+  } else if (touch.mode === 'pan') {
+    if (drag && now - drag.t < 80) { flingX = drag.vx; flingY = drag.vy; }
+    drag = null;
+  } else touchEndDive();
+  touch.mode = null;
+}
+canvas.addEventListener('touchend', touchEnd, { passive: false });
+canvas.addEventListener('touchcancel', touchEnd, { passive: false });
+
+const STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+if (STANDALONE) document.body.classList.add('standalone');
+const fsHint = $('fsHint');
+let fsHintTimer = 0;
+function showFsHint() {      // iPhone Safari lets only videos go full screen; a home-screen icon opens the page without the browser bars
+  const ios = /iP(hone|od|ad)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  fsHint.innerHTML = ios
+    ? 'To fill the screen: tap <b>Share</b> (the square with an arrow), then <b>Add to Home Screen</b>, and open the explorer from its new icon.'
+    : 'This browser does not allow full screen. Try its menu: <b>Add to Home screen</b> or <b>Install app</b>.';
+  fsHint.classList.add('show'); helpTouch.classList.add('hidden');
+  clearTimeout(fsHintTimer); fsHintTimer = setTimeout(() => fsHint.classList.remove('show'), 9000);
+}
+fsHint.addEventListener('click', () => fsHint.classList.remove('show'));
+async function toggleFullscreen() {
+  const el = document.documentElement;
+  const canFs = (document.fullscreenEnabled || document.webkitFullscreenEnabled) && (el.requestFullscreen || el.webkitRequestFullscreen);
+  if (!canFs && !(document.fullscreenElement || document.webkitFullscreenElement)) { if (!STANDALONE) showFsHint(); return; }
+  try {
+    if (!(document.fullscreenElement || document.webkitFullscreenElement)) {
+      await (el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen && el.webkitRequestFullscreen());
+      // Chrome: keep ESC for "reset" while in full screen (hold ESC to leave full screen).
+      if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(['Escape']).catch(() => {});
+    } else {
+      if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
+      await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen && document.webkitExitFullscreen());
+    }
+  } catch (err) { console.warn('Full screen refused:', err); if (TOUCH && !STANDALONE) showFsHint(); }
+}
+const held = new Set();                       // keys held down: smooth pan (shift + arrows) and zoom (Q / E)
+const NAV_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape', 'BracketLeft', 'BracketRight', 'KeyQ', 'KeyE'];
+addEventListener('keyup', (e) => held.delete(e.code));
+addEventListener('blur', () => held.clear());
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;           // browser shortcuts: reload, copy, find, zoom
+  if (voyage && NAV_KEYS.includes(e.code)) { stopVoyage(); if (e.code !== 'Escape') { e.preventDefault(); return; } }
+  if (e.shiftKey && e.code.startsWith('Arrow')) { held.add(e.code); e.preventDefault(); return; }
+  if (e.code === 'KeyQ' || e.code === 'KeyE') { held.add(e.code); e.preventDefault(); return; }
+  act({ Space: 'dive', ArrowUp: 'faster', ArrowDown: 'slower', Escape: 'reset', BracketLeft: 'in', BracketRight: 'out',
+        KeyR: 'home', KeyF: 'full', KeyH: 'help', KeyP: 'palette', KeyA: 'animate' }[e.code], e) && e.preventDefault();
+  let used = true;
+  switch (e.code) {
+    case 'Equal': case 'NumpadAdd': iterMul = Math.min(iterMul * 1.25, 32); break;
+    case 'Minus': case 'NumpadSubtract': iterMul = Math.max(iterMul / 1.25, 0.05); break;
+    case 'KeyC': cycles = cycles >= 16 ? 1 : cycles * 2; break;
+    case 'Digit1': palette = 4; break;                         // the four seasons
+    case 'Digit2': palette = 5; break;
+    case 'Digit3': palette = 6; break;
+    case 'Digit4': palette = 7; break;
+    case 'KeyM': colorMode ^= 1; updateBar(); break;
+    case 'KeyL': lockOn = !lockOn; lock = null; break;
+    default: used = false;
+  }
+  if (used) e.preventDefault();
+});
+// One place for every command, shared by the keyboard and the control bar.
+function act(name, e) {
+  if (!name) return false;
+  if (e && e.repeat && ['dive', 'home', 'full', 'help', 'animate', 'reset'].includes(name)) return true;
+  switch (name) {
+    case 'dive': autoZoom = !autoZoom; break;
+    case 'faster': speed = Math.min(speed * 1.25, 12); break;
+    case 'slower': speed = Math.max(speed / 1.25, 0.02); break;
+    case 'reset': resetView(); autoZoom = false; zVel = 0; zoomOutLeft = 0; wheelLeft = 0; flingX = flingY = 0; break;
+    case 'in': zoomOutLeft -= 3; break;                  // 2^3 = 8x in
+    case 'out': zoomOutLeft += 6; break;                 // 2^6 = 64x out
+    case 'home': voyage ? stopVoyage() : startVoyage(); break;
+    case 'full': toggleFullscreen(); break;
+    case 'help': { const show = hud.classList.contains('hidden'); [hud, help, helpTouch].forEach((el) => el.classList.toggle('hidden', !show)); break; }
+    case 'palette': palette = (palette + 1) % PALETTES.length; break;
+    case 'animate': animate = !animate; break;
+    case 'mode': colorMode ^= 1; break;
+    case 'wheel': setWheel(!wheel.classList.contains('open')); break;
+    default: return false;
+  }
+  updateBar();
+  return true;
+}
+const bar = $('bar');
+bar.addEventListener('mousedown', (e) => e.preventDefault());   // keep keyboard focus off the buttons
+bar.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.act !== 'home' && ['dive', 'in', 'out', 'reset'].includes(b.dataset.act)) stopVoyage();
+  act(b.dataset.act);
+});
+// The menu wheel: its items fan out from the ◎ button onto a half circle above the bar.
+const wheel = $('wheel');
+function setWheel(open) {
+  if (open) {
+    const btn = bar.querySelector('.wheelBtn').getBoundingClientRect(), br = bar.getBoundingClientRect();
+    const items = [...wheel.querySelectorAll('button')].filter((b) => getComputedStyle(b).display !== 'none');
+    const cx = innerWidth / 2, cy = br.top - 40, r = Math.min(135, innerWidth / 2 - 36);
+    const bx = btn.left + btn.width / 2, by = btn.top + btn.height / 2;
+    items.forEach((b, i) => {
+      const a = Math.PI * (1 - i / Math.max(1, items.length - 1));        // left to right over the top
+      b.style.setProperty('--x', (cx + r * Math.cos(a)) + 'px'); b.style.setProperty('--y', (cy - r * Math.sin(a)) + 'px');
+      b.style.setProperty('--x0', bx + 'px'); b.style.setProperty('--y0', by + 'px');
+      b.style.setProperty('--d', (i * 0.02) + 's');
+    });
+    helpTouch.classList.add('hidden');
+  }
+  wheel.classList.toggle('open', open);
+  bar.querySelector('.wheelBtn').classList.toggle('on', open);
+}
+// A touch outside the buttons closes the wheel at once, with one finger or several. The backdrop keeps
+// catching that touch until every finger has lifted, so it never also pans, zooms or dives the picture.
+const wheelBack = wheel.querySelector('.back');
+wheelBack.addEventListener('touchstart', (e) => { e.preventDefault(); wheel.classList.add('closing'); setWheel(false); }, { passive: false });
+wheelBack.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+const wheelTouchEnd = (e) => { if (e.touches.length === 0) wheel.classList.remove('closing'); };
+wheelBack.addEventListener('touchend', wheelTouchEnd); wheelBack.addEventListener('touchcancel', wheelTouchEnd);
+wheelBack.addEventListener('mousedown', () => setWheel(false));
+wheel.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) { setWheel(false); return; }
+  if (b.dataset.act !== 'home' && ['in', 'out', 'reset'].includes(b.dataset.act)) stopVoyage();
+  act(b.dataset.act);
+  if (!('keep' in b.dataset)) setWheel(false);
+});
+function updateBar() {
+  const q = (a) => bar.querySelector(`[data-act="${a}"]`), w = (a) => wheel.querySelector(`[data-act="${a}"]`);
+  w('home').querySelector('.ic').textContent = voyage ? '■' : '⟲';
+  w('home').querySelector('.lb').textContent = voyage ? 'stop' : 'voyage';
+  w('home').classList.toggle('home', !!voyage);
+  w('animate').classList.toggle('on', animate);
+  w('mode').querySelector('.lb').textContent = colorMode ? 'bands' : 'histogram';
+  w('mode').querySelector('.ic').textContent = colorMode ? '▤' : '▦';
+  q('dive').textContent = autoZoom ? '❚❚ halt' : '▶ dive';
+  q('dive').classList.toggle('on', autoZoom);
+  q('animate').classList.toggle('on', animate);
+  q('home').innerHTML = voyage ? '■<span class="wide"> stop voyage</span>' : '⟲<span class="wide"> voyage home</span>';
+}
+
+/* ---------------------------------------------------------------- voyage home
+   A cinematic pull-back from wherever you are to the whole set. Depth is eased on a cosine
+   curve over a duration that grows with the depth (slow start, swift middle, gentle stop).
+   The centre stays on your point until the view is wide enough for the journey across to read
+   as a glide, then eases over to the home centre. Colours drift along and settle at the end. */
+let voyage = null;
+function startVoyage() {
+  autoZoom = false; zoomOutLeft = 0; held.clear();
+  const P = prec, hx = parseDecimal(START_RE, P), hy = parseDecimal(START_IM, P);
+  s0 = startScale();
+  const D = s0 - s;                                          // log2 of the zoom to undo
+  const dist = Math.hypot(bigToNum(hx - cx, -P), bigToNum(hy - cy, -P));
+  const wEnd = pow2(s0) * W, qStart = Math.log2(pow2(s) * W / Math.max(dist, 1e-300));
+  voyage = {
+    t0: performance.now(), T: Math.min(120, Math.max(9, 9 + 3.4 * Math.sqrt(Math.max(0, D)))),
+    sStart: s, D, P, px: cx, py: cy, dx: hx - cx, dy: hy - cy,
+    qa: Math.max(-3, qStart), qb: Math.log2(wEnd / Math.max(dist, 1e-300)),
+    hudWas: !hud.classList.contains('hidden'),
+  };
+  document.body.classList.add('voyage');
+  updateBar();
+}
+function stopVoyage() {
+  if (!voyage) return;
+  voyage = null; document.body.classList.remove('voyage'); $('caption').textContent = '';
+  updateBar();
+}
+const smoother = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (6 * x - 15) + 10); };
+function voyageStep(now, dt) {
+  const v = voyage;
+  // Speed limited by what the GPU can compute. Pulling back by ds octaves in a frame uncovers
+  // 1 - 2^(-2 ds) ~ 2 ln2 ds of the screen as new pixels, so with A affordable pixels per frame
+  // ds <= A / (2 ln2 W H). The clock follows that limit (smoothed), never below 25% of nominal.
+  const u0 = v.u || 0, du = dt / v.T;
+  const easeAt = (x) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, x));
+  const dsNominal = Math.abs(v.D) * (easeAt(u0 + du) - easeAt(u0));
+  const dsAllowed = (reuseBudget / Math.max(1, costFastS)) / (2 * Math.LN2 * W * H);
+  const target = dsNominal > 1e-9 ? Math.min(1, dsAllowed / dsNominal) : 1;
+  v.rate = (v.rate || 1) + (Math.max(0.25, target) - (v.rate || 1)) * (1 - Math.exp(-dt / 0.5));
+  v.u = Math.min(1, u0 + du * v.rate);
+  const u = v.u;
+  const ease = 0.5 - 0.5 * Math.cos(Math.PI * u);
+  s = v.sStart + v.D * ease;
+  normalizePrec();
+  // glide fraction: 0 while the view is much smaller than the distance home, 1 at the end
+  let g;
+  if (v.qb - v.qa < 0.5) g = ease;
+  else g = smoother((Math.log2(pow2(s) * W / Math.max(1e-300, Math.hypot(bigToNum(v.dx, -v.P), bigToNum(v.dy, -v.P)))) - v.qa) / (v.qb - v.qa));
+  const G = BigInt(Math.round(g * 2 ** 40));
+  const x = v.px + ((v.dx * G) >> 40n), y = v.py + ((v.dy * G) >> 40n);
+  cx = prec >= v.P ? x << BigInt(prec - v.P) : x >> BigInt(v.P - prec);
+  cy = prec >= v.P ? y << BigInt(prec - v.P) : y >> BigInt(v.P - prec);
+  phase = (phase + dt * 0.11 * Math.pow(Math.max(0, Math.sin(Math.PI * u)), 0.6)) % 2;   // colours drift, then settle
+  if (!isFinite(phase)) phase = 0;
+  $('caption').textContent = u < 0.92 ? `returning to the whole · ${fmtZoom()}` : 'the Mandelbrot set';
+  if (u >= 1) { resetView(); stopVoyage(); setTimeout(() => { if (!voyage) document.body.classList.remove('voyage'); }, 0); }
+}
+addEventListener('resize', resize);
+function phoneState() {
+  try {
+    const digits = Math.max(4, Math.ceil(prec * 0.30103) - 2);
+    return { where: `#re=${toDecimal(cx, prec, digits)}&im=${toDecimal(cy, prec, digits)}&w=${(s + Math.log2(W)).toFixed(6)}`, zoomLog2: +(-(s + Math.log2(W))).toFixed(1), W, H, maxIter: accMaxIter, refLen: ref && ref.len, refEsc: ref && ref.escaped,
+      costFast: Math.round(costFast), mode: lastMode, sharp: refineDone, diving: autoZoom, lock: !!lock, budget: budgetScale, glTry, err: lastError && String(lastError).slice(0, 300) };
+  } catch (err) { return { stateError: String(err) }; }
+}
+if (PHONE_LOG) {
+  setInterval(() => { if (document.visibilityState === 'visible') phoneLog('state', { state: phoneState(), draws: drawLog.slice(-8) }); }, 2000);
+  addEventListener('visibilitychange', () => phoneLog('visibility', { v: document.visibilityState }));
+}
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  writeHash();
+  try { localStorage.setItem('mbDrawLog', JSON.stringify({ at: Math.round(performance.now()), draws: drawLog })); } catch (_) {}
+  // Lost while on screen: a frame took too long, so restart with half the work. Lost in the background
+  // (phone locked, another app): the system took the GPU back; restart unchanged when the page returns.
+  const onScreen = document.visibilityState === 'visible';
+  let again = false;
+  try { again = TOUCH && onScreen;   // phones: iOS blocks the GPU after two losses, so never retry the same spot
+        sessionStorage.setItem('mbLostAt', String(Date.now())); } catch (_) {}
+  if (again) history.replaceState(null, '', location.pathname + location.search);   // iOS blocks the GPU after repeated losses
+  phoneLog('lost', { onScreen, state: phoneState(), draws: drawLog.slice(-40) });
+  if (onScreen) try { sessionStorage.setItem('mbBudget', String(Math.max(0.05, resetScale / 2))); } catch (_) {}
+  $('err').style.display = 'grid';
+  $('err').textContent = again ? 'The graphics chip gave up here. Restarting at the overview…'
+    : onScreen ? 'The GPU reset (a frame took too long). Recovering with a smaller work budget…' : 'Resuming…';
+  $('err').onclick = () => location.reload();
+  reloadWhenVisible(onScreen ? 1500 : 500);
+});
+
+/* ---------------------------------------------------------------- location in the URL */
+function writeHash() {
+  const digits = Math.max(4, Math.ceil(prec * 0.30103) - 2);
+  const h = `#re=${toDecimal(cx, prec, digits)}&im=${toDecimal(cy, prec, digits)}&w=${(s + Math.log2(W)).toFixed(6)}`;
+  if (location.hash !== h) history.replaceState(null, '', h);
+}
+function jumpTo(re, im, widthLog2) {
+  stopVoyage(); lock = null; wheelLeft = 0; zoomOutLeft = 0; flingX = flingY = 0; panVX = panVY = 0; zVel = 0;
+  setView(re, im, Math.max(-20000, Math.min(8, widthLog2))); autoZoom = false;
+}
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const re = p.get('re'), im = p.get('im'), w = parseFloat(p.get('w'));
+  if (re && im && isFinite(w) && parseDecimal(re, 8) !== null && parseDecimal(im, 8) !== null) { jumpTo(re, im, w); return true; }
+  return false;
+}
+
+/* ---------------------------------------------------------------- detail lock */
+// A dive magnifies the aim point ~1000x every few seconds, so missing a star's centre or a thin
+// filament by a single pixel soon leaves nothing but smooth, empty colour on screen. While diving,
+// a small probe around the aim point finds the slowest-escaping spot (the nearest piece of the
+// set) and the view drifts gently to keep that spot under the aim point.
+const LW = 48, lockT = target(LW, LW, 'rgba');
+let lockOn = true, lock = null, lockSince = 0;   // lock: the spot as an exact complex point
+function updateLock(F, fx, fy) {                 // fx, fy: aim point in pixels from the centre, y up
+  // Sticky: with a spot already locked, only refine it within a small window around it (it grows
+  // finer as the dive deepens, so it follows the same structure). A wide search around the aim
+  // point on every update made the target hop ~10% of the screen several times a second: the view
+  // swung back and forth after it.
+  const held = lock ? lockOffsetPx() : null;
+  if (held) { fx = held[0]; fy = held[1]; }
+  const k = (held ? 0.06 : 0.3) * Math.min(W, H) / LW;   // probe window: 6% / 30% of the short side
+  const F2 = Object.assign({}, F, { off: [F.off[0] + fx + W / 2 - LW * k / 2, F.off[1] + fy + H / 2 - LW * k / 2] });
+  drawIter(lockT, LW, LW, k, k, F2, null, false, costFast > 1000 ? Math.min(2000, STEP_CAPS.preview) : STEP_CAPS.preview);
+  const bx = cx, by = cy, bp = prec, bs = s;
+  asyncRead(lockT, LW, LW, 'lock', (arr) => {
+    if (!autoZoom || voyage) return;
+    // highest iteration count, with a slight preference for spots near the aim point
+    let best = -Infinity, bi = -1, lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < LW * LW; i++) {
+      const v = arr[i * 4]; if (v < 0) continue;
+      lo = Math.min(lo, v); hi = Math.max(hi, v);
+      const sc = v - 0.5 * Math.hypot((i % LW) + 0.5 - LW / 2, Math.floor(i / LW) + 0.5 - LW / 2) / (LW / 2);
+      if (sc > best) { best = sc; bi = i; }
+    }
+    if (bi < 0 || hi - lo < 0.05) { lock = null; return; }     // nothing escapes, or nothing to find
+    // A held spot follows its structure by mean shift: it moves to the weighted centre of the deepest
+    // pixels around it, nearer ones counting more. That centre changes gradually as the dive reveals
+    // finer detail, so the zoom centre drifts smoothly with the structure. (Jumping to the single
+    // deepest pixel made it hop and the view wobble; holding it fixed let the dive drift off the
+    // structure until the picture "dissolved".)
+    // Only when the spot is clearly losing its detail (its neighbourhood no longer among the deepest)
+    // does it jump straight to the deepest pixel: rare, and it saves the dive from dissolving.
+    let vc = -Infinity;
+    for (let j = LW / 2 - 2; j < LW / 2 + 2; j++) for (let i = LW / 2 - 2; i < LW / 2 + 2; i++) vc = Math.max(vc, arr[(j * LW + i) * 4]);
+    if (held && lock && vc >= lo + 0.25 * (hi - lo)) {
+      const thr = lo + 0.8 * (hi - lo), sig2 = (LW / 4) ** 2;
+      let sw = 0, sx = 0, sy = 0;
+      for (let i = 0; i < LW * LW; i++) {
+        const v = arr[i * 4]; if (v < thr) continue;
+        const ix = (i % LW) + 0.5 - LW / 2, iy = Math.floor(i / LW) + 0.5 - LW / 2;
+        const w = ((v - thr) / (hi - thr)) ** 2 * Math.exp(-(ix * ix + iy * iy) / (2 * sig2));
+        sw += w; sx += w * ix; sy += w * iy;
+      }
+      if (!(sw > 0)) return;
+      const g = 0.3;                                             // damped: a part of the way per update
+      const px = fx + g * sx / sw * k, py = fy + g * sy / sw * k;
+      lock = { x: bx + numToBig(px, bs + bp), y: by + numToBig(py, bs + bp), p: bp };
+      return;
+    }
+    const px = fx + ((bi % LW) + 0.5 - LW / 2) * k, py = fy + (Math.floor(bi / LW) + 0.5 - LW / 2) * k;
+    lock = { x: bx + numToBig(px, bs + bp), y: by + numToBig(py, bs + bp), p: bp };
+  });
+}
+function lockOffsetPx() {                        // where the locked spot is now, in pixels from the centre
+  const P = Math.max(prec, lock.p);
+  const lx = lock.x << BigInt(P - lock.p), ly = lock.y << BigInt(P - lock.p);
+  return [bigToNum(lx - (cx << BigInt(P - prec)), -P - s), bigToNum(ly - (cy << BigInt(P - prec)), -P - s)];
+}
+
+/* ---------------------------------------------------------------- main loop */
+let lastT = performance.now(), fps = 60, hudT = 0, idleSince = 0, curF = null;
+let paceS = 1, zVel = 0, steerX = 0, steerY = 0, panVX = 0, panVY = 0, flingX = 0, flingY = 0;
+let skipHist = 0, cleanRun = 0, costFastS = 0, accHadBla = false, framesSinceCold = 0, tick = 0;
+const popcount = (x) => { let n = 0; while (x) { x &= x - 1; n++; } return n; };
+let lastFenceDone = 0, wheelLeft = 0, wheelAt = [0, 0], frameFences = [], gpuBusy = 0, busySeen = 0, lastProbeKey = '';
+function frame(now) {
+  requestAnimationFrame(frame);              // keep the loop alive even if one frame fails
+  try { step(now); } catch (err) { console.error(err); lastError = String(err && err.stack || err); }
+}
+let lastError = null;
+function step(now) {
+  const dt = Math.max(0, Math.min(0.1, (now - lastT) / 1000)); lastT = Math.max(lastT, now);
+  tick++;
+  pollReads(); pollTimers(); if (PHONE_LOG) pollDrawFences(now);
+  fps += (1 / Math.max(dt, 1e-3) - fps) * 0.1;
+
+  // ---- Motion. Nothing changes speed instantly: every velocity and target is approached with
+  // exponential smoothing, x += (target - x) * (1 - e^(-dt/tau)), which is frame-rate independent.
+  // After a slow frame the motion advances at most 1/30 s, so a hiccup never becomes a jump.
+  const md = Math.min(dt, 1 / 30), sm = (tau) => 1 - Math.exp(-md / tau);
+  paceS += (pace() - paceS) * sm(0.6);
+  const steerOn = autoZoom && mouse.inside && !drag;
+  steerX += ((steerOn ? mouse.x - W / 2 : 0) - steerX) * sm(0.25);
+  steerY += ((steerOn ? H / 2 - mouse.y : 0) - steerY) * sm(0.25);
+  const zTarget = (autoZoom ? -speed * paceS : 0) + (held.has('KeyE') ? -1.6 : 0) + (held.has('KeyQ') ? 1.6 : 0);
+  zVel += (zTarget - zVel) * sm(0.35);
+  // Detail lock: the dive zooms about the locked spot itself, so the spot stays exactly where it is
+  // on screen however deep the dive goes, and drifts gently over to the aim point.
+  if (lock && (!lockOn || !autoZoom || voyage || drag)) lock = null;
+  let fx = steerX, fy = steerY;
+  if (lock) {
+    const o = lockOffsetPx(), dx = o[0] - steerX, dy = o[1] - steerY;
+    if (Math.hypot(dx, dy) > 0.3 * Math.min(W, H)) lock = null;  // the aim moved elsewhere: let go
+    else {
+      fx = o[0]; fy = o[1];
+      const f = sm(0.8);
+      pan(dx * f, dy * f); fx -= dx * f; fy -= dy * f;
+    }
+  }
+  if (Math.abs(zVel) > 1e-4) zoomAt(fx, fy, zVel * md);
+  if (zoomOutLeft !== 0) {                                       // [ and ]: glide to the target zoom
+    let st = zoomOutLeft * sm(0.3);
+    if (Math.abs(zoomOutLeft) < 0.003) st = zoomOutLeft;
+    zoomAt(0, 0, st); zoomOutLeft -= st; if (s >= s0 + 2 && zoomOutLeft > 0) zoomOutLeft = 0;
+  }
+  if (wheelLeft !== 0) {                                         // wheel notches glide too
+    let st = wheelLeft * sm(0.09);
+    if (Math.abs(wheelLeft) < 0.002) st = wheelLeft;
+    zoomAt(wheelAt[0], wheelAt[1], st); wheelLeft -= st;
+  }
+  const pk = 0.9 * Math.min(W, H);                               // shift + arrows: ~0.9 screen per second
+  panVX += ((held.has('ArrowRight') ? pk : 0) - (held.has('ArrowLeft') ? pk : 0) - panVX) * sm(0.2);
+  panVY += ((held.has('ArrowUp') ? pk : 0) - (held.has('ArrowDown') ? pk : 0) - panVY) * sm(0.2);
+  if (!drag) {                                                   // a released drag coasts to a stop
+    flingX *= Math.exp(-md / 0.3); flingY *= Math.exp(-md / 0.3);
+    if (Math.hypot(flingX, flingY) < 5) flingX = flingY = 0;
+  }
+  if (panVX || panVY || flingX || flingY) pan((panVX + flingX) * md, (panVY + flingY) * md);
+  if (Math.abs(panVX) < 0.5) panVX = 0; if (Math.abs(panVY) < 0.5) panVY = 0;
+  if (voyage) voyageStep(now, md);
+  if (animate) phase = (phase + dt * 0.05) % 2;
+
+  const maxIter = maxIterations();
+  maybeRequestRef(maxIter);
+
+  // Backpressure with double buffering: at most two frames in flight. The GPU always has the next
+  // frame queued (so a frame that just misses a refresh does not cost a whole extra one), yet the
+  // CPU can never pile up work faster than the GPU finishes it.
+  while (frameFences.length) {
+    const st = gl.clientWaitSync(frameFences[0].sync, 0, 0);
+    if (st !== gl.ALREADY_SIGNALED && st !== gl.CONDITION_SATISFIED) break;
+    const f = frameFences.shift(); gl.deleteSync(f.sync);
+    // How long the GPU spent on this frame: from when it was queued, or when the previous frame
+    // finished if that was later. Above ~40 ms the GPU is overloaded: macOS resets it when queued
+    // work runs too long, so the recompute budget shrinks at once; it grows back slowly while
+    // frames are cheap. (Seen at the next animation frame, so the time is rounded up to ~8 ms.)
+    {
+      const ms = now - Math.max(f.t0, lastFenceDone); lastFenceDone = now;
+      if (ms > 40) reuseBudget *= Math.max(0.5, 40 / ms);
+      else if (ms < 20) reuseBudget *= 1.02;
+      reuseBudget = Math.min(3e7 * budgetScale, Math.max(2e5 * budgetScale, reuseBudget));
+    }
+  }
+  if (frameFences.length >= 2) { gpuBusy++; if (now - hudT > 150) { hudT = now; updateHud(maxIter); } return; }
+
+  const refFits = ref && ref.prec >= Math.ceil(-s) + 40 && (() => { const o = refOffsetPx(); return Math.abs(o[0]) < 8 * W && Math.abs(o[1]) < 8 * H; })();
+  if (refFits) {
+    const off = refOffsetPx(), R = viewRadius(off);
+    maybeRequestBLA(R);
+    const F = curF = { off, maxIter, bla: blaUsable(R) ? bla : null };
+    const key = `${cx},${cy},${s},${maxIter},${ref.id},${F.bla ? F.bla.R : 0},${W},${H}`;
+    if (key !== lastKey) {
+      // The view changed: a fast float32 preview at reduced resolution. Its size follows the
+      // frame time AND the measured work per pixel, so one draw call never stalls the GPU.
+      // During the voyage, trade a little frame rate (~30 fps) for a sharper picture.
+      const slow = voyage ? 0.045 : 0.03, fast = voyage ? 0.03 : 0.019;
+      if (lastWasMove) { if (dt > slow) rs *= 0.85; else if (dt < fast) rs *= 1.06; }
+      rs = Math.min(1, Math.max(0.03, rs));
+      // The probe (histogram, iteration limit, cost) changes slowly: while moving it runs every 24th
+      // frame, or at once when the iteration limit or the reference changed.
+      const probeKey = `${Math.round(Math.log(maxIter) / Math.log(1.15))},${ref.id}`;   // limit in 15% steps
+      if (!lastWasMove || frameNo % 24 === 0 || probeKey !== lastProbeKey) { updateHistogram(F); lastProbeKey = probeKey; }
+      if (lockOn && autoZoom && !voyage && !drag && frameNo % (costFast > 1000 ? 12 : 6) === 0 && !reads.some((r) => r.kind === 'lock')) updateLock(F, steerX, steerY);
+      // re-check black pixels only when the iteration limit moved by more than 15% since last time
+      const iterChanged = maxIter > accMaxIter * 1.15;      // only a higher limit can reveal new detail
+      const T = accValid ? accTransform() : null;
+      frameNo++;
+      // redo the quick preview if the store was seeded under a much lower iteration limit, or
+      // before the BLA tables were ready (deep pixels could not finish then)
+      const iterJump = (maxIter > accMaxIter * 1.5 && !voyage) || (!!F.bla && !accHadBla && framesSinceCold < 20);
+      framesSinceCold++;
+      if (T && !iterJump && Math.abs(Math.log2(T.k)) < 1.6 && Math.abs(T.sx) < W && Math.abs(T.sy) < H) {
+        // Reuse the previous full-resolution frame; recompute only stale pixels, within the budget.
+        const fresh = Math.min(1, Math.abs(1 - 1 / (T.k * T.k)) + (Math.abs(T.sx) * H + Math.abs(T.sy) * W) / (W * H));
+        // backlog model (no read-back): what was left last frame, plus what this frame uncovers
+        backlog = Math.min(1, backlog * (1 - lastSel) + fresh + 0.005 + (iterChanged ? 0.3 : 0));
+        backlog = Math.max(backlog, staleMeas);
+        if (frameNo % 12 === 0 && !reads.some((r) => r.kind === 'stale')) measureStale(acc[accCur]);
+        // work per frame follows the measured GPU time of the last reuse pass (target ~14 ms),
+        // never above the hard budget
+        // Recompute budget, AIMD-style (as in TCP congestion control), on a sustained signal only:
+        // skipped frames in 3+ of the last 10 mean the GPU is behind (cut 15%); 30 clean frames in
+        // a row mean there is room (grow 2%). Single skips (late fence reports) are ignored.
+        skipHist = (skipHist << 1 | (gpuBusy > busySeen ? 1 : 0)) & 0x3fffffff; busySeen = gpuBusy;
+        const recent = popcount(skipHist & 0x3ff);
+        if (recent >= 3) { reuseBudget *= 0.85; skipHist = 0; } else if ((skipHist & 0x3ff) === 0 && ++cleanRun >= 10) { reuseBudget *= 1.08; cleanRun = 0; }
+        if (skipHist & 1) cleanRun = 0;
+        reuseBudget = Math.min(3e7 * budgetScale, Math.max(2e5 * budgetScale, reuseBudget));
+        const sel = Math.min(1, reuseBudget / Math.max(1, costFast) / (W * H * backlog));
+        // a tiny preview (~1/16 res) stands in for pixels entering from outside the old frame;
+        // only needed when zooming out or panning (zooming in never brings in outside pixels)
+        // its size follows the cost per pixel (in costly places it would otherwise dominate the frame),
+        // and a sub-pixel drift (the detail lock) does not need it: edge pixels are stretched instead
+        const lf = Math.min(1 / 8, Math.sqrt(4e6 / (W * H * Math.min(2000, Math.max(1, costFast)))));
+        const lw = Math.max(8, Math.ceil(W * lf)), lh = Math.max(8, Math.ceil(H * lf));
+        const hasLow = !!F.bla && (T.k > 1.0005 || Math.abs(T.sx) > 2 || Math.abs(T.sy) > 2);
+        if (hasLow) drawIter(low, lw, lh, W / lw, H / lh, F, [0, 0, lw, lh], false, Math.min(2000, STEP_CAPS.preview));
+        reuseFrame(T, sel, iterChanged, lw, lh, maxIter, hasLow);
+        const tgt = acc[1 - accCur], prevTex = acc[accCur].tex;
+        gpuTimed('reuse', () => drawIter(tgt, W, H, 1, 1, F, null, false, STEP_CAPS.preview, { mode: 3, prev: prevTex, k: T.k, shift: [T.sx, T.sy] }),
+          () => {});
+        lastSel = sel; lastMode = 'reuse';
+      } else {
+        // Nothing to reuse (first frame, a jump, a resize): low-res preview, seeded as "stale".
+        const rsUse = Math.max(0.03, Math.min(rs, Math.sqrt(FAST_BUDGET / (W * H * costFast))));
+        lowW = Math.max(1, Math.ceil(W * rsUse)); lowH = Math.max(1, Math.ceil(H * rsUse));
+        drawIter(low, lowW, lowH, W / lowW, H / lowH, F, [0, 0, lowW, lowH]);
+        drawIter(acc[1 - accCur], W, H, 1, 1, F, null, false, 0, { mode: 2, prev: low.tex, k: lowW / W, lowScale: [lowW / W, lowH / H], shift: [lowW - 1, lowH - 1] });
+        backlog = 1; lastSel = 0; lastMode = 'cold';
+      }
+      accCur = 1 - accCur; accValid = true; if (iterChanged || lastMode === 'cold' || maxIter < accMaxIter) accMaxIter = maxIter; accSnap();
+      if (lastMode === 'cold') { accHadBla = !!F.bla; framesSinceCold = 0; }
+      staleNow = lastMode === 'reuse' ? Math.max(0, backlog * (1 - lastSel)) : 1;   // modelled, no read-back
+      refineDone = false; refineRow = 0; refineCol = 0; refineGen++;
+      // a precise step costs ~5x a fast one: start sharpening with small tiles, then grow on measured time
+      refinePx = Math.max(64, Math.min(refinePx, Math.floor(PRECISE_BUDGET / costFast / 6)));
+      lastKey = key; lastWasMove = true; idleSince = now;
+    } else if (!refineDone) {
+      // Still: sharpen to one precise sample per device pixel, in budgeted tiles: whole rows when
+      // affordable, else part of a row. One tile in flight at a time; its GPU time (measured
+      // without waiting) sizes the next tile to ~REFINE_TARGET_MS.
+      if (!timerPending('refine') && refineRow < H) {
+        let done, sc;
+        if (refineCol === 0 && refinePx >= W) {
+          const h = Math.min(H - refineRow, Math.floor(refinePx / W));
+          sc = [0, refineRow, W, h]; done = W * h; refineRow += h;
+        } else {
+          const w = Math.min(W - refineCol, refinePx);
+          sc = [refineCol, refineRow, w, 1]; done = w; refineCol += w; if (refineCol >= W) { refineCol = 0; refineRow++; }
+        }
+        const gen = refineGen;
+        const store = acc[accCur];                  // precise rows go straight into the frame store
+        gpuTimed('refine', () => drawIter(store, W, H, 1, 1, F, sc, SHARPEN_PRECISE, STEP_CAPS.precise), (ms) => {
+          if (gen !== refineGen) return;
+          ms = Math.max(0.5, ms);
+          refinePx = Math.round(Math.max(64, Math.min(done * Math.min(2, REFINE_TARGET_MS * resetScale / ms), refinePx * 2, W * H,
+            PRECISE_BUDGET / Math.max(1, costFast))));   // cheap rows must not size a tile that lands on costly ones
+        });
+      }
+      refineDone = refineRow >= H && !timerPending('refine'); lastWasMove = false;
+      if (refineDone) { refineRow = 0; refineCol = 0; backlog = 0; staleNow = 0; }
+    } else { lastWasMove = false; if (now - idleSince > 400) { writeHash(); idleSince = Infinity; } }
+
+    drawColor(acc[accCur], 1, 1, W - 1, H - 1);
+    frameFences.push({ sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), t0: now }); gl.flush();
+  }
+
+  if (now - hudT > 150) { hudT = now; updateHud(maxIter); }
+}
+
+function fmtZoom() {
+  const L = (s0 - s) * Math.LOG10E * Math.LN2, e = Math.floor(L);
+  return L < 3 ? (10 ** L).toFixed(1) + '×' : (10 ** (L - e)).toFixed(2) + 'e' + e + '×';
+}
+// Depth: how many times the view is magnified compared with the whole set (top right, always shown)
+let depthShown = '';
+function updateDepth() {
+  const L = Math.max(0, (s0 - s) * Math.LOG10E * Math.LN2);           // log10 of the magnification
+  let txt;
+  if (L < 3) txt = (10 ** L).toFixed(L < 1 ? 1 : 0) + '×';
+  else {
+    let e = Math.floor(L), m = (10 ** (L - e)).toFixed(1);
+    if (m === '10.0') { m = '1.0'; e++; }
+    txt = `${m} × 10<sup>${e}</sup>`;
+  }
+  if (txt !== depthShown) { depthShown = txt; $('depth').innerHTML = 'Depth: ' + txt; }
+}
+function updateHud(maxIter) {
+  updateDepth();
+  if (hud.classList.contains('hidden')) return;
+  const digits = Math.max(6, Math.ceil(depthDecades() + Math.log10(W)) + 2);   // every digit needed to come back here
+  const st = refineDone ? 'precise, 1 sample/pixel' : (refineRow > 0 ? `sharpening ${Math.round(refineRow / H * 100)}%`
+    : lastMode === 'reuse' ? `moving · full res · ${Math.round(100 * Math.min(1, lastSel * backlog))}% recomputed` : `preview ${Math.round(lowW / W * 100)}% res`);
+  const usingBla = curF && curF.bla;
+  hud.innerHTML =
+    `<b>${voyage ? '⟲ voyage home' : autoZoom ? ((lock ? '▶ diving · locked on detail' : '▶ diving') + (paceS < 0.3 ? ' · slowed to keep up' : '')) : '❚❚ halted'}</b>   speed ×${pow2(speed).toFixed(2)}/s\n` +
+    `zoom   ${fmtZoom()}\n` +
+    `re     ${toDecimal(cx, prec, digits)}\n` +
+    `im     ${toDecimal(cy, prec, digits)}\n` +
+    `iter   ${maxIter.toLocaleString()} max (×${iterMul.toFixed(2)}) · ~${Math.round(costFast).toLocaleString()} real steps/pixel${iterHeld ? ' · held: very costly here (+ raises it)' : ''}\n` +
+    `colour ${PALETTES[palette]} · ${colorMode ? 'fixed bands' : 'histogram'} · ${cycles} cycle${cycles > 1 ? 's' : ''}\n` +
+    `render ${st} · ${W}×${H} · ${Math.round(fps)} fps\n` +
+    `ref    ${ref ? `${ref.len.toLocaleString()} it · ${ref.prec} bits · ${Math.round(ref.ms)} ms` : '…'}${refJob ? ' · updating' : ''}\n` +
+    `BLA    ${usingBla ? `${bla.tables[0] ? bla.tables[0].counts.length : 0} levels · built in ${Math.round(bla.ms)} ms` : (blaJob ? 'building…' : 'off')}`;
+}
+
+addEventListener('hashchange', () => { if (readHash()) autoZoom = false; });   // pasted / bookmarked locations
+resize();
+if (!readHash()) resetView();
+s0 = startScale();
+updateBar();
+if (!/[?&]manual\b/.test(location.search)) requestAnimationFrame(frame);   // ?manual: tests drive frames
+
+// Testing hooks, e.g. mb.go('-0.743643887037158704752191506114774', '0.131825904205311970493132056385139', 1e-30)
+window.mb = {
+  // Drive frames by hand and wait for the GPU (for tests in a hidden or headless page).
+  async run(n, dtMs = 16) {
+    const yieldNow = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
+    const px = new Uint8Array(4);
+    for (let i = 0; i < n; i++) { step(lastT + dtMs); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); await yieldNow(); }
+    return this.state();
+  },
+  go(re, im, width) { jumpTo(re, im, Math.log2(width)); },
+  state: () => ({ re: toDecimal(cx, prec, 30), im: toDecimal(cy, prec, 30), s, prec, autoZoom, speed, maxIter: maxIterations(), ref: ref && { len: ref.len, prec: ref.prec, escaped: ref.escaped }, bla: !!(curF && curF.bla), costFast, refinePx, rs, refineDone, refineRow, W, H, lastMode, lastSel, backlog }),
+};
+</script>
+</body>
+</html>

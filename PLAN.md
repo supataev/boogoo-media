@@ -1,0 +1,115 @@
+# boogoo.media: architecture plan (v1, agreed 2026-11-29)
+
+Agreed with Eldar: the stack as proposed; Google + email code now, Apple later; demo mode until the Supabase project is approved; Russian + English.
+
+Goal: an installable web app (PWA) that people add to their phone's home screen and use full screen, a small "OS" that hosts widgets. v1 has the launcher, sign-in, "Question of the day", and the Mandelbrot explorer. Next: an Issyk-Kul exploration game, and later a forum.
+
+## 1. Stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| App | **Vite + TypeScript + Preact** (a 3 KB React-compatible library), single-page app, static build | A PWA shell is client-side anyway. A static build hosts free anywhere, opens instantly from the home screen, and keeps static widgets such as the explorer as plain files beside it. Next.js would add a server we don't need. |
+| PWA | `vite-plugin-pwa` (Workbox): manifest, service worker, offline shell | The standard tool, with an update prompt when a new version ships |
+| Backend | **Supabase**: Postgres + Auth + row-level security (RLS) | The same tool as Fabao. The database enforces the rules, so we need no backend code of our own. Free tier. |
+| Charts | Hand-written SVG components (no chart library) | Three small chart types; a chart library would be 50–200 KB |
+| Hosting | **Cloudflare Pages** (free, recommended) or GitHub Pages | Cloudflare Pages works from a private repo, supports `_headers` (caching, security headers) and SPA fallback, and puts the custom domain on a CDN. GitHub Pages from a private repo needs GitHub Pro. |
+| Repo | New private repo `boogoo-media`, code in `~/Websites/boogoo-media` | One repo per site (Web Studio rule) |
+
+## 2. How widgets plug in
+
+Each widget is a folder with a manifest:
+
+```
+src/widgets/
+  qotd/        manifest.ts + Widget.tsx    (native: runs inside the shell)
+  mandelbrot/  manifest.ts                 (frame: a static page in public/apps/mandelbrot/)
+```
+
+```ts
+export default {
+  id: 'qotd', title: { ru: 'Вопрос дня', en: 'Question of the day' },
+  icon: '/icons/qotd.svg', color: '#ff7a59',
+  kind: 'native',               // 'native' = lazily loaded Preact module; 'frame' = full-screen iframe
+  requiresAuth: false,          // reading is open; voting asks for sign-in
+  load: () => import('./Widget'),   // native only
+  src: '/apps/mandelbrot/',         // frame only
+} satisfies WidgetManifest
+```
+
+- `src/widgets/index.ts` lists the manifests. The launcher draws the icon grid from it, and the router maps `/w/<id>` to the widget. Adding a widget is one folder plus one line.
+- **Native** widgets get a small context from the shell: `user`, `supabase` client, `t()` (translate), `navigate()`. Each is a separate lazily loaded chunk, so the launcher stays light.
+- **Frame** widgets (the explorer, later games built elsewhere) run as their own static page in a full-screen iframe. The shell adds a small, draggable home button on top. This matters because a home-screen app has no browser back button. Frames get no sign-in token by default. If a game later needs the user, it gets a narrow `postMessage` bridge (`getUser`, `saveScore`), never the raw session.
+- **Mandelbrot:** `scripts/sync-explorer.mjs` copies `explorer/index.html` byte for byte from branch `explorer` of `supataev/fractol` (`git show explorer:explorer/index.html`) into `public/apps/mandelbrot/index.html`. The file is not edited. A checksum is printed so we can tell which version shipped. The same page also works opened directly at `/apps/mandelbrot/` (also `/mandelbrot` as a redirect).
+
+## 3. Sign-in, including iOS home-screen mode
+
+- **Supabase Auth with the PKCE flow.** The app sends the user to Google (or Apple) with a full-page redirect, never a popup. The user comes back to `https://boogoo.media/auth/callback?code=…`, and the app exchanges the code for a session kept in `localStorage`.
+- **Why this works in iOS home-screen mode:** an iOS home-screen app keeps its own storage, separate from Safari. A full-page redirect stays inside the home-screen app: iOS shows the Google page in the app with a small top bar, and when it returns to our domain, the app's own storage receives the session. A popup (`window.open`) would open in a separate Safari view with different storage, so the session would land in the wrong place. That is why the app never uses popups.
+- **Fallback that always works: an email code.** The user types an email and gets a 6-digit code, then enters it in the same app. No redirect, so it can't land in the wrong storage. It is also the way to sign in where Google is blocked or unwanted.
+- **Google:** needs an OAuth client in Google Cloud Console (Eldar creates it; free). Redirect URI = the Supabase callback.
+- **Sign in with Apple:** needs a paid Apple Developer account ($99/year): a Services ID, a key and the domain verified. Apple's rules require it only for native iOS apps that offer other social logins, not for websites. Proposal: ship Google + email code in v1, and add Apple when the account exists. The code is ready for it.
+- Must be tested on the real iPhone 15 after the first deploy to a test address: localhost can't be tested as a home-screen app from the phone.
+
+## 4. Question of the day: data model
+
+```
+profiles   (id uuid PK → auth.users, display_name, avatar_url, created_at)
+           -- created by a trigger on sign-up
+polls      (id bigint PK, slug, question jsonb {ru,en}, kind 'yes_no'|'choice'|'scale',
+            publish_on date UNIQUE, closes_at timestamptz NULL, created_at)
+poll_options (id bigint PK, poll_id → polls, label jsonb {ru,en}, position int)
+votes      (poll_id → polls, user_id uuid DEFAULT auth.uid() → auth.users,
+            option_id → poll_options, created_at,  PRIMARY KEY (poll_id, user_id))
+```
+
+Roles (asked for by Eldar on 2026-11-29): `user` < `power` < `admin` < `owner`, a ranked Postgres enum.
+```
+user_roles   (user_id PK, role app_role, granted_by, granted_at)   -- no row = 'user'
+role_changes (id, user_id, old_role, new_role, changed_by, changed_at)  -- history for the dashboard
+my_role(), has_role(min)          -- used by every policy that needs staff rights
+set_user_role(target, new_role)   -- the only way to change a role from the app
+```
+- Admins can move users between `user` and `power`; the owner can also make or remove admins.
+- Nobody can change their own role or touch someone of equal or higher rank. `owner` is set only in the SQL Editor.
+- Polls: admins and the owner write them; power users have no extra rights yet (planned: propose polls, moderate the forum).
+- The admin dashboard (users and roles, poll editor, stats) is the next piece of work; the database side is ready.
+
+Rules, enforced in the database:
+- **One vote per user per question:** the primary key `(poll_id, user_id)`, plus RLS: users can only insert a vote with `user_id = auth.uid()`, only for a poll that is published and open, and only with an option that belongs to that poll (checked by a trigger). No update or delete policy, so a vote can't be changed or deleted from the client.
+- **Polls:** anyone can read polls whose `publish_on <= today` (Bishkek time, UTC+6); future polls stay hidden. Only admins and the owner can write.
+- **Votes:** users can read only their own votes. Nobody can list other users' votes.
+- **Results:** `poll_results(poll_id)` is a `SECURITY DEFINER` function that returns counts per option, but only to someone who has voted on that poll, or after the poll has closed. So you see the result only after you answer, as specified.
+- **Today:** `today_poll()` returns the poll whose `publish_on` is the newest date not after today, so if a day is missed the previous question stays up.
+- **Past polls:** a list (newest first), opening a past poll shows its results if you voted or it has closed. Voting on past polls: proposal is no, each question is open on its own day only (closes_at = the next day's start); easy to change.
+
+Chart that suits the data:
+| Poll kind | Chart |
+|---|---|
+| yes_no (2 options) | One split bar, 75% / 25%, with big numbers |
+| choice (3–8 options) | Horizontal bars sorted by count; your answer highlighted |
+| scale (1–5, 1–10) | Column histogram in scale order, with the average marked |
+Every chart shows the total number of votes, and percentages are hidden until there are at least 5 votes (to avoid revealing who voted what in a tiny sample).
+
+## 5. Manifest, icons, full screen
+
+- `manifest.webmanifest`: `display: "standalone"` (`fullscreen` on Android hides the status bar; standalone is the safe default), `start_url: "/"`, `scope: "/"`, theme and background colours, icons 192/512 + maskable 512, `apple-touch-icon` 180.
+- iOS: `apple-mobile-web-app-capable`, `status-bar-style: black-translucent`, `viewport-fit=cover`, and padding with `env(safe-area-inset-*)`.
+- An "Install" hint: on Android, the browser's install prompt; on iOS, a short guide card (Share → Add to Home Screen), shown only in Safari and never in the installed app.
+
+## 6. Languages
+
+Russian first, English second, with Kyrgyz ready to add. The interface follows the phone's language, with a switch in settings.
+
+## 7. What needs Eldar's yes (nothing is done yet)
+
+1. Create a new **free** Supabase project `boogoo` in the existing FABAO organization (cost: $0/month, checked). Or reuse the Fabao project: not recommended, as the two sites should stay separate.
+2. Create a private GitHub repo `supataev/boogoo-media`.
+3. Google Cloud OAuth client (Eldar does it; I'll write the steps).
+4. Apple Developer account ($99/year), now or later.
+5. Hosting account (Cloudflare Pages) and pointing boogoo.media's DNS to it.
+
+## 8. Local prototype (this step)
+
+Runs at `http://localhost:5173` with the shell, launcher, both widgets, and Question of the day.
+- Without a Supabase project yet, it runs in **demo mode**: a local fake backend in the browser with the same API, so the screens and charts can be tested. Once the project exists, the same code talks to Supabase.
+- The SQL (schema + RLS + functions) is tested on a local Postgres 17 with the Supabase role stubs, including attack tests (double vote, vote for someone else, a vote with another poll's option, reading results before voting).

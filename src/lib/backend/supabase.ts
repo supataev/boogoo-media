@@ -1,0 +1,92 @@
+import { createClient, type User as SbUser } from '@supabase/supabase-js'
+import type { Backend, Poll, Role, User } from './types'
+
+export function createSupabaseBackend(url: string, publishableKey: string): Backend {
+  const sb = createClient(url, publishableKey, {
+    auth: {
+      // PKCE: the code comes back to our own page and is exchanged there, so the session
+      // lands in the same storage that started the sign-in (matters for iOS home-screen apps).
+      flowType: 'pkce',
+      detectSessionInUrl: true,
+      persistSession: true,
+      autoRefreshToken: true,
+    },
+  })
+
+  const toUser = (u: SbUser | null | undefined): User | null =>
+    u ? {
+      id: u.id,
+      email: u.email,
+      name: u.user_metadata?.full_name || u.user_metadata?.name || u.email?.split('@')[0] || '…',
+      avatarUrl: u.user_metadata?.avatar_url,
+    } : null
+
+  // A full-page redirect (never a popup): popups open in a separate Safari view on iOS.
+  const oauth = async (provider: 'google' | 'apple') => {
+    const { error } = await sb.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(location.pathname)}` },
+    })
+    if (error) throw error
+  }
+
+  return {
+    mode: 'supabase',
+    async currentUser() {
+      const { data } = await sb.auth.getSession()
+      return toUser(data.session?.user)
+    },
+    onAuthChange(cb) {
+      const { data } = sb.auth.onAuthStateChange((_e, s) => cb(toUser(s?.user)))
+      return () => data.subscription.unsubscribe()
+    },
+    signInWithGoogle: () => oauth('google'),
+    signInWithApple: () => oauth('apple'),
+    async sendEmailCode(email) {
+      const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })
+      if (error) throw error
+      return {}
+    },
+    async verifyEmailCode(email, code) {
+      const { error } = await sb.auth.verifyOtp({ email, token: code, type: 'email' })
+      if (error) throw error
+    },
+    async signOut() {
+      await sb.auth.signOut()
+    },
+    async myRole() {
+      const { data, error } = await sb.rpc('my_role')
+      return error ? 'user' : (data as Role)
+    },
+
+    async pollFeed(limit, before) {
+      const { data: rows, error } = await sb.rpc('poll_feed', { lim: limit, before: before ?? null })
+      if (error) throw error
+      const ids = (rows as any[]).map((r) => r.id)
+      if (!ids.length) return []
+      const { data: opts, error: e2 } = await sb
+        .from('poll_options').select('id, poll_id, label, position').in('poll_id', ids).order('position')
+      if (e2) throw e2
+      return (rows as any[]).map((r): Poll => ({
+        id: r.id,
+        question: r.question,
+        kind: r.kind,
+        publishOn: r.publish_on,
+        isOpen: r.is_open,
+        myOptionId: r.my_option_id,
+        total: r.total,
+        options: (opts as any[]).filter((o) => o.poll_id === r.id)
+          .map((o) => ({ id: o.id, label: o.label, position: o.position })),
+      }))
+    },
+    async pollResults(pollId) {
+      const { data, error } = await sb.rpc('poll_results', { pid: pollId })
+      if (error) throw error
+      return (data as any[]).map((r) => ({ optionId: r.option_id, votes: Number(r.votes) }))
+    },
+    async vote(pollId, optionId) {
+      const { error } = await sb.from('votes').insert({ poll_id: pollId, option_id: optionId })
+      if (error) throw error.code === '23505' ? new Error('already-voted') : error
+    },
+  }
+}
