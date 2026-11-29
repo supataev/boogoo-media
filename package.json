@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "preview:cf": "wrangler pages dev dist --port 8788 --ip 127.0.0.1",
+    "preview:cf": "wrangler dev --port 8788 --ip 127.0.0.1",
     "sync:explorer": "node scripts/sync-explorer.mjs"
   },
   "dependencies": {

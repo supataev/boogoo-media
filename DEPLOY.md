@@ -21,25 +21,26 @@ Private repo `supataev/boogoo-media`, then push `main`. (`gh` is signed in as su
 cd ~/Websites/boogoo-media && gh repo create supataev/boogoo-media --private --source . --push
 ```
 
-## Step 2: Cloudflare Pages project [Eldar] + [yes]
-1. [Eldar] Cloudflare account (free) at dash.cloudflare.com, if you don't have one.
-2. Workers & Pages → Create → Pages → **Connect to Git** → pick `supataev/boogoo-media`.
-3. Settings:
-   - Project name `boogoo` (gives `https://boogoo.pages.dev`)
-   - Framework preset: None · Build command `npm run build` · Output directory `dist`
-   - Environment variables (Production and Preview):
-     - `NODE_VERSION` = `22`
-     - `VITE_SUPABASE_URL` = `https://zsltcfkadveysjqcenpu.supabase.co`
-     - `VITE_SUPABASE_PUBLISHABLE_KEY` = the `sb_publishable_…` key (public by design, same as in `.env.local`)
-     - `VITE_EMAIL_CODES` = `off`, `VITE_APPLE_SIGN_IN` = `off`
-4. Save and deploy. Each push to `main` deploys, and each other branch gets its own preview address.
+## Step 2: Cloudflare Workers project [Eldar] + [yes]
+Cloudflare now creates new sites as **Workers with static assets** (same free CDN as Pages). The repo has everything the build needs:
+- `wrangler.jsonc`: name `boogoo`, serve `dist/`, single-page-app fallback, `/dir/index.html` → `/dir/`
+- `.node-version`: 22
+- `.env.production`: the Supabase URL and **publishable** key (public by design), so no build variables are needed
+
+In the dashboard: Workers & Pages → Create → Import a repository → `supataev/boogoo-media`, then:
+- Project name `boogoo` (must match `name` in `wrangler.jsonc`)
+- Build command `npm run build`
+- Deploy command `npx wrangler deploy` (default)
+- Deploy. The address is `https://boogoo.<your-subdomain>.workers.dev`. Every push to `main` redeploys.
+
+Test the same setup locally: `npm run build && npm run preview:cf` (http://localhost:8788).
 
 ## Step 3: Let the test address sign in [Eldar]
-- Supabase → Authentication → URL Configuration → Redirect URLs: add `https://boogoo.pages.dev/auth/callback` (and `https://*.boogoo.pages.dev/auth/callback` for previews).
-- Google Cloud → Clients → BooGoo web → Authorized JavaScript origins: add `https://boogoo.pages.dev`.
+- Supabase → Authentication → URL Configuration → Redirect URLs: add `https://boogoo.<your-subdomain>.workers.dev/auth/callback`.
+- Google Cloud → Clients → BooGoo web → Authorized JavaScript origins: add `https://boogoo.<your-subdomain>.workers.dev`.
 
-## Step 4: iPhone test on boogoo.pages.dev (before touching DNS)
-Safari → `https://boogoo.pages.dev` → Share → Add to Home Screen → open it from the icon. Then check:
+## Step 4: iPhone test on the workers.dev address (before touching DNS)
+Safari → `https://boogoo.<your-subdomain>.workers.dev` → Share → Add to Home Screen → open it from the icon. Then check:
 - [ ] It opens full screen, with no Safari bars
 - [ ] Sign in with Google: the Google page opens inside the app, and you return signed in **inside the home-screen app**
 - [ ] Vote, then the results chart appears; close and reopen the app: still signed in
@@ -53,19 +54,19 @@ Safari → `https://boogoo.pages.dev` → Share → Add to Home Screen → open 
 2. **Before changing anything at Namecheap,** check that every email record listed above is in Cloudflare's list. Add any that are missing, and set the mail records to "DNS only" (grey cloud).
 3. Delete the imported parking records (`@` A 162.255.119.178, `www` CNAME parkingpage.namecheap.com).
 4. Namecheap → Domain → Nameservers → Custom DNS → the two Cloudflare nameservers. This takes minutes to a few hours to spread.
-5. Cloudflare Pages → `boogoo` → Custom domains → add `boogoo.media` and `www.boogoo.media` (www redirects to the bare domain).
+5. Workers & Pages → `boogoo` → Settings → Domains & Routes → Add → Custom domain: `boogoo.media`, and `www.boogoo.media` as well.
 6. Send yourself a test email to and from your @boogoo.media address.
 
-*Alternative with zero DNS move:* keep Namecheap DNS and add `www` CNAME → `boogoo.pages.dev`. The app then lives at `www.boogoo.media`, and the bare domain needs a Namecheap URL redirect to `https://www.boogoo.media`. This is simpler for email, but the bare domain is only a redirect.
+*Alternative with zero DNS move:* keep Namecheap DNS. Workers custom domains need the zone on Cloudflare, so this option means Pages instead, with a `www` CNAME → `<project>.pages.dev`. The app then lives at `www.boogoo.media`, and the bare domain needs a Namecheap URL redirect to `https://www.boogoo.media`. This is simpler for email, but the bare domain is only a redirect.
 
 ## Step 6: Final URLs [Eldar]
 - Supabase → URL Configuration: Site URL `https://boogoo.media`; Redirect URLs add `https://boogoo.media/auth/callback`.
 - Google → Authorized JavaScript origins: add `https://boogoo.media`. On the Branding page: home page `https://boogoo.media` and authorized domain `boogoo.media`.
-- Repeat the iPhone checklist on `https://boogoo.media` (delete the pages.dev icon first).
+- Repeat the iPhone checklist on `https://boogoo.media` (delete the workers.dev icon first).
 
 ## Later
 - Email codes: Resend account + its DNS records (easy once DNS is on Cloudflare) → Supabase custom SMTP → templates with `{{ .Token }}` → `VITE_EMAIL_CODES=on`.
 - Analytics without cookies: a `site_events` table, as on Fabao.
 
 ## Rollback
-Cloudflare Pages → Deployments → any earlier deployment → "Rollback to this deployment". DNS: switch the Namecheap nameservers back to "Namecheap BasicDNS". Before step 5, take a screenshot or export of Namecheap's Advanced DNS page, so the old records can be restored if Namecheap doesn't keep them.
+Workers & Pages → `boogoo` → Deployments → an earlier version → Rollback. DNS: switch the Namecheap nameservers back to "Namecheap BasicDNS". Before step 5, take a screenshot or export of Namecheap's Advanced DNS page, so the old records can be restored if Namecheap doesn't keep them.

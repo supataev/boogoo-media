@@ -1,0 +1,13 @@
+// Cloudflare Workers (static assets only, no server code). `npx wrangler deploy` uploads dist/.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "boogoo",
+  "compatibility_date": "2026-11-29",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths (/w/qotd, /auth/callback, …) get index.html; the app's router takes over.
+    "not_found_handling": "single-page-application",
+    // /apps/mandelbrot/index.html -> /apps/mandelbrot/ (same as Pages "pretty URLs")
+    "html_handling": "auto-trailing-slash"
+  }
+}
