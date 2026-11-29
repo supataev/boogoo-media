@@ -29,6 +29,7 @@ export function AccountSheet() {
       </div>
       {u && <button class="ghost danger" onClick={async () => { await backend.signOut(); open.value = false }}>{t('signOut')}</button>}
       {backend.mode === 'demo' && <p class="muted small">{t('demoMode')}</p>}
+      <p class="muted small">{t('version')} {__APP_VERSION__}</p>
     </Sheet>
   )
 }

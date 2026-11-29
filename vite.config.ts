@@ -1,8 +1,15 @@
 import preact from '@preact/preset-vite'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { execSync } from 'node:child_process'
+
+// Shown in the Account sheet, so "which version am I on?" has an answer.
+const commit = process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7)
+  || (() => { try { return execSync('git rev-parse --short HEAD').toString().trim() } catch { return 'dev' } })()
+const builtAt = new Date().toISOString().slice(0, 16).replace('T', ' ')
 
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(`${builtAt} UTC · ${commit}`) },
   plugins: [
     preact(),
     VitePWA({
@@ -34,6 +41,16 @@ export default defineConfig({
         // Frame apps are their own pages; Supabase auth endpoints must never be served from cache.
         navigateFallbackDenylist: [/^\/apps\//],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        // Frame widgets update on their own schedule: never freeze them in the precache.
+        // Online: always the latest copy. Offline: the last copy seen.
+        globIgnores: ['apps/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/apps/'),
+            handler: 'NetworkFirst',
+            options: { cacheName: 'frame-widgets', networkTimeoutSeconds: 4, expiration: { maxEntries: 60 } },
+          },
+        ],
       },
     }),
   ],

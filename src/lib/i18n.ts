@@ -65,6 +65,7 @@ const dict = {
   installAndroid: { ru: 'Добавьте BooGoo на главный экран: откроется на весь экран.', en: 'Add BooGoo to your home screen to use it full screen.' },
   install: { ru: 'Установить', en: 'Install' },
   later: { ru: 'Позже', en: 'Later' },
+  version: { ru: 'Версия', en: 'Version' },
   updateReady: { ru: 'Доступна новая версия', en: 'A new version is ready' },
   reload: { ru: 'Обновить', en: 'Reload' },
 } satisfies Record<string, Localized>
