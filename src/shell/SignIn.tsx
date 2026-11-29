@@ -9,6 +9,9 @@ export const openSignIn = () => { open.value = true }
 const close = () => { open.value = false }
 
 const APPLE_READY = import.meta.env.VITE_APPLE_SIGN_IN === 'on'
+// Email codes need custom SMTP in Supabase (to put {{ .Token }} in the template). Until then the
+// built-in mailer sends a link, which on iPhone opens Safari instead of the home-screen app.
+const EMAIL_READY = () => backend.mode === 'demo' || import.meta.env.VITE_EMAIL_CODES === 'on'
 
 export function SignInSheet() {
   const [email, setEmail] = useState('')
@@ -41,6 +44,7 @@ export function SignInSheet() {
             <AppleMark /> {t('withApple')} {!APPLE_READY && <span class="pill">{t('soon')}</span>}
           </button>
 
+          {EMAIL_READY() && <>
           <div class="divider"><span>{t('or')}</span></div>
 
           <form onSubmit={(e) => { e.preventDefault(); run(async () => {
@@ -53,6 +57,7 @@ export function SignInSheet() {
             </label>
             <button class="primary" disabled={busy}>{t('sendCode')}</button>
           </form>
+          </>}
         </>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); run(async () => { await backend.verifyEmailCode(email.trim(), code); done() }) }}>

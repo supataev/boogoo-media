@@ -44,8 +44,7 @@ Project `boogoo` (ref `zsltcfkadveysjqcenpu`, region eu-central-1 Frankfurt, FAB
 
 ## Still to do in the Supabase dashboard (Eldar)
 1. **Authentication → URL Configuration:** Site URL `http://localhost:5173` for now (later `https://boogoo.media`). Redirect URLs: `http://localhost:5173/auth/callback`, later also `https://boogoo.media/auth/callback`.
-2. **Authentication → Emails → Templates:** in both **Magic Link** and **Confirm signup**, put the code in the message, e.g. `<p>Ваш код / Your code: <b>{{ .Token }}</b></p>`. Keep the email OTP length at 6 (Authentication → Providers → Email).
-   The built-in mailer sends only a few emails per hour; set up custom SMTP (e.g. Resend) before launch.
+2. **Email codes (later, with the domain):** Supabase only lets you edit email templates after custom SMTP is set up. Plan: Resend (free tier) + DNS records on boogoo.media (needs Eldar's yes). Then put `{{ .Token }}` in the **Magic Link** and **Confirm signup** templates and set `VITE_EMAIL_CODES=on`. Until then the app offers Google only: the built-in mailer sends a link, and on iPhone that opens Safari instead of the home-screen app.
 3. **Google:** Google Cloud Console → APIs & Services → OAuth consent screen (External, app name BooGoo), then Credentials → Create OAuth client → Web application. Authorized JavaScript origins: `http://localhost:5173` (later `https://boogoo.media`). Authorized redirect URI: `https://zsltcfkadveysjqcenpu.supabase.co/auth/v1/callback`. Paste the client ID and secret into Supabase → Authentication → Providers → Google, and turn it on.
 4. **Owner:** after your first sign-in, run in the SQL Editor (nothing highlighted):
    ```sql
