@@ -114,7 +114,9 @@ Runs at `http://localhost:5173` with the shell, launcher, both widgets, and Ques
 - Without a Supabase project yet, it runs in **demo mode**: a local fake backend in the browser with the same API, so the screens and charts can be tested. Once the project exists, the same code talks to Supabase.
 - The SQL (schema + RLS + functions) is tested on a local Postgres 17 with the Supabase role stubs, including attack tests (double vote, vote for someone else, a vote with another poll's option, reading results before voting).
 
-## 9. Independent widgets (proposal, 2026-11-30, waiting for Eldar's OK)
+## 9. Independent widgets (agreed 2026-11-30)
+
+Status: the registry (`widgets` table + shell) is live (1c8020c), and the template is in `templates/widget/`. Mandelbrot's own Worker is waiting for the explorer session to add `wrangler.jsonc` to the fractol repo (request in the shared notes).
 
 Goal: widgets are built separately (own repo, own session), and every change reaches all users with no work on the shell. Only shell changes need the "A new version is ready" notice, which is built (f02434a).
 
