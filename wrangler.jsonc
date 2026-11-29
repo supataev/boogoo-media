@@ -3,6 +3,11 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "boogoo",
   "compatibility_date": "2026-11-29",
+  // Cloudflare creates the DNS records and HTTPS certificates for these (the zone is on Cloudflare).
+  "routes": [
+    { "pattern": "boogoo.media", "custom_domain": true },
+    { "pattern": "www.boogoo.media", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./dist",
     // Unknown paths (/w/qotd, /auth/callback, …) get index.html; the app's router takes over.
