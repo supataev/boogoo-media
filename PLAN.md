@@ -113,3 +113,28 @@ Russian first, English second, with Kyrgyz ready to add. The interface follows t
 Runs at `http://localhost:5173` with the shell, launcher, both widgets, and Question of the day.
 - Without a Supabase project yet, it runs in **demo mode**: a local fake backend in the browser with the same API, so the screens and charts can be tested. Once the project exists, the same code talks to Supabase.
 - The SQL (schema + RLS + functions) is tested on a local Postgres 17 with the Supabase role stubs, including attack tests (double vote, vote for someone else, a vote with another poll's option, reading results before voting).
+
+## 9. Independent widgets (proposal, 2026-11-30, waiting for Eldar's OK)
+
+Goal: widgets are built separately (own repo, own session), and every change reaches all users with no work on the shell. Only shell changes need the "A new version is ready" notice, which is built (f02434a).
+
+### Three kinds of widget, and how each one updates
+| Kind | Lives in | How an update reaches users |
+|---|---|---|
+| **Native** (e.g. Question of the day) | `boogoo-media` repo, Preact inside the shell | push → auto-deploy → the in-app "new version · Reload" notice |
+| **Hosted** (Mandelbrot, Issyk-Kul game, future ones) | **its own repo + its own Cloudflare Worker at its own subdomain**, e.g. `mandelbrot.boogoo.media` | push to the widget's repo → it deploys → users get it the next time they open the widget. No shell deploy, no notice. |
+| **Registry** (which icons the home screen shows) | a `widgets` table in Supabase, edited in the admin dashboard | changes show at the next app start, with no deploy at all. The built-in list stays as the offline fallback. |
+
+### Why a subdomain per hosted widget
+- **Safety:** each site keeps its own storage. A widget on `mandelbrot.boogoo.media` can't read the BooGoo sign-in, which lives on `boogoo.media`. A widget with a bug, or one written by someone else later, can't touch accounts.
+- **Independence:** separate repo, separate deploy, separate rollback. The free Cloudflare certificate covers `*.boogoo.media`.
+- A widget that needs the signed-in user later (game scores) gets a small, explicit bridge from the shell (`postMessage`: who is playing, save a score), never the session itself.
+
+### What it takes for Mandelbrot
+1. In the fractol repo (owned by the explorer session): add a `wrangler.jsonc` that serves `explorer/` with the custom domain `mandelbrot.boogoo.media`. The explorer file itself is not changed.
+2. Eldar: Cloudflare → Workers → Import `supataev/fractol`, branch `explorer` (like BooGoo).
+3. Shell: the Mandelbrot frame points to `https://mandelbrot.boogoo.media`. Remove the copied file and `scripts/sync-explorer.mjs`.
+4. A template repo for new widgets (`boogoo-widget-template`): static page + wrangler config + safe-area CSS + the bridge, so each new widget starts with one copy.
+
+### Simpler alternative (not recommended)
+Keep copying widgets into the shell repo, with a GitHub Action that syncs and redeploys when a widget repo changes. Every widget change would then show users the "new version" notice, the repos stay coupled, and widgets share the sign-in storage.
