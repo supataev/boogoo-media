@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "preview:cf": "wrangler pages dev dist --port 8788 --ip 127.0.0.1",
+    "sync:explorer": "node scripts/sync-explorer.mjs"
   },
   "dependencies": {
     "@preact/signals": "2.11.4",
@@ -18,6 +20,7 @@
     "@types/node": "26.6.11",
     "typescript": "7.0.2",
     "vite": "8.4.0",
-    "vite-plugin-pwa": "2.0.0"
+    "vite-plugin-pwa": "2.0.0",
+    "wrangler": "4.169.0"
   }
 }

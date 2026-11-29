@@ -5,7 +5,8 @@ import type { WidgetManifest } from '../types'
 export default {
   id: 'mandelbrot',
   kind: 'frame',
-  src: '/apps/mandelbrot/index.html',
+  // Cloudflare Pages serves folders at '/dir/' (and redirects '/dir/index.html' there); Vite's dev server needs the file name.
+  src: import.meta.env.DEV ? '/apps/mandelbrot/index.html' : '/apps/mandelbrot/',
   title: { ru: 'Мандельброт', en: 'Mandelbrot' },
   subtitle: { ru: 'Бесконечный фрактал', en: 'Infinite fractal' },
   colors: ['#1b1f5e', '#e0458b'],
