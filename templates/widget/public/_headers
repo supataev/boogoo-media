@@ -1,0 +1,9 @@
+# Only BooGoo (and the widget itself) may show this page in a frame.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'self' https://boogoo.media
+/
+  Cache-Control: no-cache
+/*.html
+  Cache-Control: no-cache

@@ -47,7 +47,7 @@ export function FrameHost({ w }: { w: FrameWidget }) {
 
   return (
     <div class="frame-screen">
-      <iframe src={w.src} title={loc(w.title)} allow="fullscreen; accelerometer; gyroscope" />
+      <iframe src={frameSrc(w.src)} title={loc(w.title)} allow="fullscreen; accelerometer; gyroscope" />
       <button class="home-btn" aria-label={t('home')}
         style={{ left: `clamp(28px, ${pos.x * 100}%, 100% - 28px)`, top: `clamp(calc(28px + env(safe-area-inset-top)), ${pos.y * 100}%, calc(100% - 28px - env(safe-area-inset-bottom)))` }}
         onPointerDown={onDown as any} onPointerMove={onMove as any} onPointerUp={onUp} onPointerCancel={() => { drag.current = null }}>
@@ -57,3 +57,5 @@ export function FrameHost({ w }: { w: FrameWidget }) {
   )
 }
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
+// Vite's dev server needs the file name for a folder; Cloudflare serves '/dir/' itself.
+const frameSrc = (src: string) => (import.meta.env.DEV && src.startsWith('/') && src.endsWith('/') ? src + 'index.html' : src)

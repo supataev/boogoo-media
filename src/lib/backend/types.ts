@@ -39,4 +39,7 @@ export interface Backend {
   /** Counts per option; an empty array means "not allowed to see yet". */
   pollResults(pollId: number): Promise<Result[]>
   vote(pollId: number, optionId: number): Promise<void>
+
+  /** Rows of the `widgets` table visible to this user; null = no registry (use the built-in list). */
+  widgetRegistry(): Promise<import('../../widgets/types').RegistryRow[] | null>
 }

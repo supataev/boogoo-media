@@ -1,0 +1,9 @@
+// A BooGoo widget = a static site on its own subdomain. Replace "my-widget" in both places.
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "boogoo-my-widget",
+  "compatibility_date": "2026-11-30",
+  "assets": { "directory": "./public", "html_handling": "auto-trailing-slash" },
+  "routes": [{ "pattern": "my-widget.boogoo.media", "custom_domain": true }],
+  "workers_dev": false
+}

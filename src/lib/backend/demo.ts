@@ -83,6 +83,7 @@ export function createDemoBackend(): Backend {
     },
     async signOut() { const s = load(); s.user = null; save(s); emit(null) },
     async myRole() { return 'user' },
+    async widgetRegistry() { return null },
 
     async pollFeed(limit, before) {
       await wait(150)

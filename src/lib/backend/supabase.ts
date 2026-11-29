@@ -89,6 +89,12 @@ export function createSupabaseBackend(url: string, publishableKey: string): Back
       if (error) throw error
       return (data as any[]).map((r) => ({ optionId: r.option_id, votes: Number(r.votes) }))
     },
+    async widgetRegistry() {
+      const { data, error } = await sb.from('widgets')
+        .select('id, kind, src, title, subtitle, icon_path, colors, position').order('position')
+      if (error) throw error
+      return data as any
+    },
     async vote(pollId, optionId) {
       const { error } = await sb.from('votes').insert({ poll_id: pollId, option_id: optionId })
       if (error) throw error.code === '23505' ? new Error('already-voted') : error

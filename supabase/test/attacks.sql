@@ -101,3 +101,25 @@ exception when others then raise notice 'PASS power user cannot create polls (%)
 select case when count(*) = 0 then 'PASS power user cannot read role history' else 'FAIL power reads history' end from role_changes;
 select case when count(*) = 1 then 'PASS power user sees only own role row' else 'FAIL roles visible '||count(*) end from user_roles;
 reset role;
+
+-- ---------- widget registry ----------
+insert into widgets (id, kind, src, title, min_role, visible) values
+  ('beta-game', 'frame', 'https://game.boogoo.media/', '{"ru":"Игра"}', 'power', true),
+  ('hidden-one', 'frame', 'https://x.boogoo.media/', '{"ru":"Скрыт"}', 'user', false);
+set role anon; select set_config('request.jwt.claim.sub', '', false);
+select case when string_agg(id, ',' order by position) = 'qotd,mandelbrot' then 'PASS anon sees only public widgets' else 'FAIL anon widgets: '||string_agg(id, ',') end from widgets;
+reset role;
+set role authenticated; select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+select case when count(*) filter (where id = 'beta-game') = 1 and count(*) filter (where id = 'hidden-one') = 0 then 'PASS power user sees the beta widget, not the hidden one' else 'FAIL power widgets' end from widgets;
+do $$ begin update widgets set src = 'https://evil.example/' where id = 'mandelbrot'; if found then raise notice 'FAIL power user edited a widget'; else raise notice 'PASS power user cannot edit widgets'; end if;
+exception when others then raise notice 'PASS power user cannot edit widgets (%)', sqlerrm; end $$;
+reset role;
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select case when count(*) = 4 then 'PASS admin sees all widgets incl. hidden' else 'FAIL admin widgets '||count(*) end from widgets;
+do $$ begin update widgets set src = 'https://evil.example/' where id = 'mandelbrot'; raise notice 'FAIL foreign src accepted';
+exception when others then raise notice 'PASS only boogoo.media sources allowed (%)', sqlerrm; end $$;
+do $$ begin update widgets set icon_path = 'M0 0"/><script>alert(1)</script>' where id = 'mandelbrot'; raise notice 'FAIL markup in icon accepted';
+exception when others then raise notice 'PASS icon must be plain path data (%)', sqlerrm; end $$;
+update widgets set position = 25 where id = 'mandelbrot';
+select 'PASS admin can reorder widgets';
+reset role;
