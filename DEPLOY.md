@@ -1,6 +1,8 @@
 # Deploy runbook: boogoo.media
 
-Status 2026-11-29: ready to deploy. The production build was tested locally with Cloudflare's own server (`npm run build && npm run preview:cf`, port 8788): routes, the `/mandelbrot` redirect, headers, caching, the service worker, the manifest, and the explorer frame (byte-identical copy). Nothing is online yet.
+Status 2026-11-30: **live at https://boogoo.nomad-web.workers.dev** (Cloudflare Worker `boogoo`, account subdomain `nomad-web`, auto-deploys from `main`). The domain is not connected yet.
+
+Earlier: The production build was tested locally with Cloudflare's own server (`npm run build && npm run preview:cf`, port 8788): routes, the `/mandelbrot` redirect, headers, caching, the service worker, the manifest, and the explorer frame (byte-identical copy). Nothing is online yet.
 
 Every step marked **[yes]** needs Eldar's explicit go-ahead. Steps marked **[Eldar]** are done by Eldar (accounts, passwords, secrets).
 
@@ -31,16 +33,16 @@ In the dashboard: Workers & Pages → Create → Import a repository → `supata
 - Project name `boogoo` (must match `name` in `wrangler.jsonc`)
 - Build command `npm run build`
 - Deploy command `npx wrangler deploy` (default)
-- Deploy. The address is `https://boogoo.<your-subdomain>.workers.dev`. Every push to `main` redeploys.
+- Deploy. The address is `https://boogoo.nomad-web.workers.dev`. Every push to `main` redeploys.
 
 Test the same setup locally: `npm run build && npm run preview:cf` (http://localhost:8788).
 
 ## Step 3: Let the test address sign in [Eldar]
-- Supabase → Authentication → URL Configuration → Redirect URLs: add `https://boogoo.<your-subdomain>.workers.dev/auth/callback`.
-- Google Cloud → Clients → BooGoo web → Authorized JavaScript origins: add `https://boogoo.<your-subdomain>.workers.dev`.
+- Supabase → Authentication → URL Configuration → Redirect URLs: add `https://boogoo.nomad-web.workers.dev/auth/callback`.
+- Google Cloud → Clients → BooGoo web → Authorized JavaScript origins: add `https://boogoo.nomad-web.workers.dev`.
 
 ## Step 4: iPhone test on the workers.dev address (before touching DNS)
-Safari → `https://boogoo.<your-subdomain>.workers.dev` → Share → Add to Home Screen → open it from the icon. Then check:
+Safari → `https://boogoo.nomad-web.workers.dev` → Share → Add to Home Screen → open it from the icon. Then check:
 - [ ] It opens full screen, with no Safari bars
 - [ ] Sign in with Google: the Google page opens inside the app, and you return signed in **inside the home-screen app**
 - [ ] Vote, then the results chart appears; close and reopen the app: still signed in
