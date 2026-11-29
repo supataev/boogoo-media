@@ -1,6 +1,6 @@
 # Deploy runbook: boogoo.media
 
-Status 2026-11-30: **live at https://boogoo.nomad-web.workers.dev** (Cloudflare Worker `boogoo`, account subdomain `nomad-web`, auto-deploys from `main`). **The iPhone home-screen test passed on 2026-11-30**: full screen, Google sign-in inside the home-screen app, voting. The domain is not connected yet.
+Status 2026-11-30: **live at https://boogoo.nomad-web.workers.dev** (Cloudflare Worker `boogoo`, account subdomain `nomad-web`, auto-deploys from `main`). **The iPhone home-screen test passed on 2026-11-30**: full screen, Google sign-in inside the home-screen app, voting. **boogoo.media connected 2026-11-30**: DNS moved to Cloudflare (nameservers brad/monika), and custom domains are set in `wrangler.jsonc` `routes` (Cloudflare creates the DNS records and certificates when it deploys). Email records were kept (see `docs/dns-backup-2026-11-30.md`). Open: Always Use HTTPS, and a www → root redirect rule.
 
 Earlier: The production build was tested locally with Cloudflare's own server (`npm run build && npm run preview:cf`, port 8788): routes, the `/mandelbrot` redirect, headers, caching, the service worker, the manifest, and the explorer frame (byte-identical copy). Nothing is online yet.
 
