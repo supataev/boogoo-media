@@ -23,7 +23,7 @@ Rewritten at the end of each working session. History lives in git and `docs/rev
 | Small defects | See review, section 9 |
 
 ## Waiting for Eldar
-S1 is decided (D-018: loop first). Still open: S2, S3, L1, V1, T1, T2, C1, P1 in `docs/reviews/REVIEW-2026-12-04.md`, section 8. Also: approve the Mandelbrot events (`place-discovered`, `depth-milestone`) and its v2 release (needs a KV namespace in Cloudflare).
+S1 and S2 are decided (D-018 loop first, D-019 open play). Still open: S3, L1, V1, T1, T2, C1, P1 in `docs/reviews/REVIEW-2026-12-04.md`, section 8. Also: approve the Mandelbrot events (`place-discovered`, `depth-milestone`) and its v2 release (needs a KV namespace in Cloudflare).
 
 ## Next three (per D-018)
 1. Safety net: hide sample people, `track()` + events table, CI, staging, migrations folder, backups, privacy and terms drafts.
