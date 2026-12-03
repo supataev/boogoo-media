@@ -2,7 +2,7 @@
 //  yes_no -> one split bar (two parts of a whole)
 //  choice -> horizontal bars sorted by count (compare categories; long labels fit)
 //  scale  -> columns in scale order with the average marked (a distribution)
-import { loc, t, votesLabel } from '../../lib/i18n'
+import { lang, loc, LOCALE, t, votesLabel } from '../../lib/i18n'
 import type { Poll, Result } from '../../lib/backend'
 
 export const MIN_VOTES_FOR_PERCENT = 5
@@ -95,7 +95,7 @@ function Histogram({ data }: { data: Row[] }) {
           </div>
         ))}
         <span class="hist-mean" style={{ left: `${meanPos * 100}%` }}>
-          <span>{t('average')} {mean.toFixed(1).replace('.', loc({ ru: ',', en: '.' }))}</span>
+          <span>{t('average')} {mean.toLocaleString(LOCALE[lang.value], { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>
         </span>
       </div>
       <div class="hist-axis">{data.map((d) => <span class={d.mine ? 'mine' : ''}>{loc(d.label)}</span>)}</div>

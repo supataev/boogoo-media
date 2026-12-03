@@ -18,6 +18,15 @@ A widget is its own small site: its own repo, its own Cloudflare Worker, its own
    ```
    To launch: `update public.widgets set min_role = 'user' where id = 'my-widget';` To hide: `set visible = false`.
 
+## Language (required)
+BooGoo speaks Kyrgyz, Russian and English, and every widget must follow the language the person chose in BooGoo:
+1. **On open:** BooGoo adds `?lang=ky|ru|en` to the widget's address. Read it first (fall back to `ky`).
+2. **While open:** send `{ type: 'boogoo:hello', v: 1 }` to `window.parent` (target origin `https://boogoo.media`). BooGoo answers with `{ type: 'boogoo:context', v: 1, lang, theme }` now and again whenever the language changes. Switch texts without reloading.
+3. Set `<html lang>` to match, and make sure Kyrgyz letters (ң ө ү) display correctly in your font.
+4. Opened directly (not inside BooGoo), use `?lang` or the phone's language.
+
+`public/index.html` shows the minimal code. The full bridge is `src/lib/bridge.ts` in the BooGoo repo (version 1: language and theme only; later versions add permission-checked requests such as "who is playing" or "save my data").
+
 ## Rules
 - Addresses must be `https://<something>.boogoo.media/` (the database refuses others).
 - The widget can't see the BooGoo sign-in (different site, different storage). If it needs the user (scores, saves), ask for the BooGoo bridge (`postMessage`); it is planned, not built yet.
