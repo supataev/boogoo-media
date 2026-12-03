@@ -53,7 +53,7 @@ export function mountSky(canvas: HTMLCanvasElement, nodes: SkyNode[], opts: {
   shell(sugg.length, 12, 1.7).forEach((p, i) => pos.set(sugg[i].id, p))
 
   const style = {
-    you: { color: 0xffd27a, size: 3.4 },
+    you: { color: 0xf0a04b, size: 3.4 }, // Ember: you, the warm star
     friend: { color: 0xdfe7ff, size: 1.9 },
     suggestion: { color: 0x7f8bbd, size: 1.25 },
   } as const
@@ -70,7 +70,7 @@ export function mountSky(canvas: HTMLCanvasElement, nodes: SkyNode[], opts: {
     world.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity })))
   }
   for (const n of nodes) for (const to of n.links) if (pos.has(to)) {
-    line(pos.get(n.id)!, pos.get(to)!, n.kind === 'suggestion' ? 0x6f7bb0 : 0xc9a86a, n.kind === 'suggestion' ? 0.28 : 0.55)
+    line(pos.get(n.id)!, pos.get(to)!, n.kind === 'suggestion' ? 0x5a68a8 : 0x7290ff, n.kind === 'suggestion' ? 0.28 : 0.55)
   }
 
   // interaction: drag to turn the sky, tap a star to see who it is

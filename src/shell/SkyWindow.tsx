@@ -38,7 +38,7 @@ export function SkyWindow() {
             <stop offset="0" stop-color={p.sky[0]} /><stop offset=".55" stop-color={p.sky[1]} /><stop offset="1" stop-color={p.sky[2]} />
           </linearGradient>
           <radialGradient id="felt" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="scale(260)">
-            <stop offset=".3" stop-color="#2a1d2a" /><stop offset="1" stop-color="#140f18" />
+            <stop offset=".3" stop-color="#1B2350" /><stop offset="1" stop-color="#0D1226" />
           </radialGradient>
           <clipPath id="hole"><circle r="78" /></clipPath>
         </defs>

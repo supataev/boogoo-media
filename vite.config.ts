@@ -14,7 +14,7 @@ export default defineConfig({
     preact(),
     VitePWA({
       registerType: 'prompt', // the app shows "A new version is ready · Reload"
-      includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'],
       manifest: {
         id: '/',
         name: 'BOOGOO MEDIA',
@@ -26,8 +26,8 @@ export default defineConfig({
         display: 'standalone',
         display_override: ['standalone'],
         orientation: 'any',
-        background_color: '#0d0b14',
-        theme_color: '#0d0b14',
+        background_color: '#0D1226',
+        theme_color: '#0D1226',
         categories: ['social', 'entertainment', 'games'],
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -44,7 +44,7 @@ export default defineConfig({
         // Frame widgets update on their own schedule: never freeze them in the precache.
         // Online: always the latest copy. Offline: the last copy seen.
         // The 3D sky is big and optional: cache it the first time someone opens Асман, not at install.
-        globIgnores: ['apps/**', 'assets/sky3d-*'],
+        globIgnores: ['apps/**', 'assets/sky3d-*', 'brand/**'],
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/'),

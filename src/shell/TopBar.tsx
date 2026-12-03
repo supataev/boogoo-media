@@ -3,6 +3,7 @@ import { t } from '../lib/i18n'
 import { goBack } from '../lib/router'
 import { navigate } from '../lib/router'
 import { Avatar } from './Account'
+import { Wordmark } from '../brand/Brand'
 import { openSignIn } from './SignIn'
 
 export function TopBar({ title, back }: { title?: string; back?: boolean }) {
@@ -10,7 +11,7 @@ export function TopBar({ title, back }: { title?: string; back?: boolean }) {
     <header class="topbar">
       {back
         ? <button class="icon-btn back" aria-label={t('back')} onClick={() => goBack()}>‹</button>
-        : <span class="wordmark" aria-label="BooGoo">boo<b>goo</b></span>}
+        : <Wordmark height={24} />}
       {title && <span class="topbar-title">{title}</span>}
       <span class="spacer" />
       {user.value

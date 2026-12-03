@@ -3,7 +3,7 @@ import { backend, role, user } from '../../lib/backend'
 import { lang, LANG_NAMES, LANGS, setLang, t } from '../../lib/i18n'
 import { Avatar } from '../Account'
 import { openSignIn } from '../SignIn'
-import { TundukMark } from '../Tunduk'
+import { Glyph, Lockup } from '../../brand/Brand'
 
 const ROLE_LABEL = { user: '', power: 'POWER', admin: 'ADMIN', owner: 'OWNER' } as const
 
@@ -18,7 +18,7 @@ export function Me() {
       <main class="content">
         <div class={`card3d ${flipped ? 'flipped' : ''}`}>
           <section class="card-face card-front" aria-hidden={flipped} inert={flipped as any}>
-            <div class="card-pattern" aria-hidden="true"><TundukMark size={180} /></div>
+            <div class="card-pattern" aria-hidden="true"><svg viewBox="0 0 96 96" width="220" height="220"><Glyph color="currentColor" /></svg></div>
             {u ? (
               <>
                 <div class="me-avatar"><Avatar /></div>
@@ -54,7 +54,7 @@ export function Me() {
             </div>
             {u && <button class="ghost danger" onClick={() => backend.signOut()}>{t('signOut')}</button>}
             {backend.mode === 'demo' && <p class="muted small">{t('demoMode')}</p>}
-            <p class="muted small">{t('version')} {__APP_VERSION__}</p>
+            <div class="me-brand"><Lockup size={22} /><p class="muted small">{t('version')} {__APP_VERSION__}</p></div>
             <button class="flip-btn" onClick={() => setFlipped(false)}>← {t('backToProfile')}</button>
           </section>
         </div>

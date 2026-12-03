@@ -5,19 +5,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>BooGoo</title>
     <meta name="description" content="BooGoo: вопрос дня, игры и виджеты сообщества. Question of the day, games and community widgets." />
-    <meta name="theme-color" content="#0d0b14" />
+    <meta name="theme-color" content="#0D1226" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="BooGoo" />
     <meta property="og:title" content="BOOGOO MEDIA" />
+    <meta property="og:site_name" content="BOOGOO MEDIA" />
     <meta property="og:description" content="Question of the day, games and community widgets." />
-    <meta property="og:image" content="/icons/icon-512.png" />
+    <meta property="og:image" content="https://boogoo.media/brand/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:url" content="https://boogoo.media/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      html, body { margin: 0; background: #0D1226; }
+      .splash { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+      .splash span { color: #7290FF; font: 700 12px/1 -apple-system, system-ui, sans-serif; letter-spacing: .62em; margin-right: -.62em; }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><div class="splash" aria-label="BOOGOO MEDIA PLATFORM"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="84" height="84"><rect width="96" height="96" rx="27" fill="#3355E0"/><g transform="translate(48 47) scale(1) translate(-48 -47)"><g transform="translate(48 47) scale(1.1) translate(-48 -47)"><path d="M48 74L48 46" fill="none" stroke="#FFFFFF" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M48 46C44 37 36 32 30 21M48 46C52 37 60 32 66 21" fill="none" stroke="#FFFFFF" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M36.98 31.01L27.07 32.41M59.02 31.01L68.93 32.41M41.29 36.04L33.24 42.79M54.71 36.04L62.76 42.79" fill="none" stroke="#FFFFFF" stroke-width="4.9" stroke-linecap="round" stroke-linejoin="round"/></g></g></svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -125.08 503.6 161.8" height="56" width="174"><path d="M5 -120.08L5 -38M71 -38A33 33 0 1 0 5 -38A33 33 0 1 0 71 -38M140.61 -65.99A33 33 0 1 0 140.61 -10.01C159.74 -21.97 168 -54.03 187.13 -65.99A33 33 0 1 1 187.13 -10.01C168 -21.97 159.74 -54.03 140.61 -65.99" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M321.22 -38A33 33 0 1 0 255.22 -38A33 33 0 1 0 321.22 -38M321.22 -71L321.22 4A27.72 27.72 0 0 1 265.78 4M391.59 -65.99A33 33 0 1 0 391.59 -10.01C410.72 -21.97 418.98 -54.03 438.11 -65.99A33 33 0 1 1 438.11 -10.01C418.98 -21.97 410.72 -54.03 391.59 -65.99" fill="none" stroke="#7290FF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg><span>MEDIA PLATFORM</span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

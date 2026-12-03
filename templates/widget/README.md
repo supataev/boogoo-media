@@ -36,6 +36,9 @@ BooGoo speaks Kyrgyz, Russian and English, and every widget must follow the lang
 
 `public/index.html` shows the minimal code. The full bridge is `src/lib/bridge.ts` in the BooGoo repo (version 1: language and theme only; later versions add permission-checked requests such as "who is playing" or "save my data").
 
+## Brand
+Link `https://boogoo.media/brand/tokens.css` and use its colours (Night background, Signal accents, Bugu Blue buttons). Details in `docs/brand.md`.
+
 ## Rules
 - Addresses must be `https://<something>.boogoo.media/` (the database refuses others).
 - The widget can't see the BooGoo sign-in (different site, different storage). If it needs the user (scores, saves), ask for the BooGoo bridge (`postMessage`); it is planned, not built yet.

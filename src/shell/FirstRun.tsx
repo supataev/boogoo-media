@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks'
 import { lang, LANG_NAMES, LANGS, langChosen, setLang, type Lang } from '../lib/i18n'
-import { TundukMark } from './Tunduk'
+import { Lockup } from '../brand/Brand'
 
 const HELLO: Record<Lang, string> = { ky: 'Кош келиңиз!', ru: 'Добро пожаловать!', en: 'Welcome!' }
 const CONTINUE: Record<Lang, string> = { ky: 'Улантуу', ru: 'Продолжить', en: 'Continue' }
@@ -11,7 +11,7 @@ export function FirstRun() {
   if (langChosen.value) return null
   return (
     <div class="first-run" role="dialog" aria-modal="true" aria-label="Тил · Язык · Language">
-      <div class="first-run-mark"><TundukMark size={88} /></div>
+      <div class="first-run-mark"><Lockup size={30} stacked /></div>
       <h1>{HELLO[pick]}</h1>
       <p class="muted">Кош келиңиз · Добро пожаловать · Welcome</p>
       <div class="lang-options" role="radiogroup">

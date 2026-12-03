@@ -7,6 +7,7 @@ import type { WidgetManifest } from '../../widgets/types'
 import { InstallHint } from '../InstallHint'
 import { bishkekHour, phaseAt, SkyWindow } from '../SkyWindow'
 import { WidgetTile } from './Tools'
+import { Lockup } from '../../brand/Brand'
 import { findWidget } from '../../widgets'
 import { markSeen, updates } from '../../widgets/updates'
 import { loc } from '../../lib/i18n'
@@ -26,6 +27,7 @@ export function Home() {
 
   return (
     <div class="space space-home">
+      <a class="home-brand" href="/" aria-label="BooGoo"><Lockup size={26} /></a>
       <SkyWindow />
       <header class="home-head">
         <p class="eyebrow">{today} · {t('cityBishkek')}</p>
