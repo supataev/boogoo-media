@@ -27,7 +27,23 @@ function sanitize(id: string, raw: any): WidgetInfo | null {
   return { id, version: raw.version.slice(0, 40), bridge: Number(raw.bridge) || undefined, langs: list(raw.langs), emits: list(raw.emits), consumes: list(raw.consumes), changes }
 }
 
+// A widget without a manifest yet makes the browser log an error on every request, so after a miss
+// we wait a day before asking that widget again.
+const MISS_KEY = 'bg-manifest-miss', DAY = 24 * 3600e3
+const misses: Record<string, number> = load(MISS_KEY, {})
+const noteMiss = (id: string, missed: boolean) => {
+  if (missed) misses[id] = Date.now(); else delete misses[id]
+  localStorage.setItem(MISS_KEY, JSON.stringify(misses))
+}
+
 async function fetchManifest(src: string, id: string): Promise<WidgetInfo | null> {
+  if (misses[id] && Date.now() - misses[id] < DAY) return null
+  const info = await fetchManifestNow(src, id)
+  noteMiss(id, !info)
+  return info
+}
+
+async function fetchManifestNow(src: string, id: string): Promise<WidgetInfo | null> {
   try {
     const url = new URL('/boogoo-widget.json', new URL(src, location.href))
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000)
