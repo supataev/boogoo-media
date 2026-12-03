@@ -4,6 +4,8 @@
   "name": "boogoo",
   "compatibility_date": "2026-11-29",
   // Cloudflare creates the DNS records and HTTPS certificates for these (the zone is on Cloudflare).
+  // Branch pushes get an unlisted test address (<branch>-boogoo.nomad-web.workers.dev); production stays on boogoo.media.
+  "preview_urls": true,
   "routes": [
     { "pattern": "boogoo.media", "custom_domain": true },
     { "pattern": "www.boogoo.media", "custom_domain": true }
