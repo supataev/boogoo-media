@@ -1,5 +1,7 @@
 # Deploy runbook: boogoo.media
 
+**2026-12-03: shell v2 live** (26f942e): tunduk dial, yurt home, people sky (sample data), profile card, ky/ru/en, widget bridge v1. Release check passed for every widget: update notice → Reload; Question of the day (ky texts, past list); Mandelbrot framed from mandelbrot.boogoo.media/?lang=ky with the Home button; 3D sky; no console errors. Branch preview builds still fail at Cloudflare (reason only in the dashboard).
+
 Status 2026-11-30: **live at https://boogoo.media**; Google sign-in from the iPhone home-screen app works there. Supabase Site URL = https://boogoo.media. The workers.dev address was switched off by Cloudflare when the custom domains were added. First live at https://boogoo.nomad-web.workers.dev (Cloudflare Worker `boogoo`, account subdomain `nomad-web`, auto-deploys from `main`). **The iPhone home-screen test passed on 2026-11-30**: full screen, Google sign-in inside the home-screen app, voting. **boogoo.media connected 2026-11-30**: DNS moved to Cloudflare (nameservers brad/monika), and custom domains are set in `wrangler.jsonc` `routes` (Cloudflare creates the DNS records and certificates when it deploys). Email records were kept (see `docs/dns-backup-2026-11-30.md`). Always Use HTTPS is on, and a redirect rule sends www → root (query string kept); verified 2026-11-30.
 
 Earlier: The production build was tested locally with Cloudflare's own server (`npm run build && npm run preview:cf`, port 8788): routes, the `/mandelbrot` redirect, headers, caching, the service worker, the manifest, and the explorer frame (byte-identical copy). Nothing is online yet.
@@ -72,3 +74,12 @@ Safari → `https://boogoo.nomad-web.workers.dev` → Share → Add to Home Scre
 
 ## Rollback
 Workers & Pages → `boogoo` → Deployments → an earlier version → Rollback. DNS: switch the Namecheap nameservers back to "Namecheap BasicDNS". Before step 5, take a screenshot or export of Namecheap's Advanced DNS page, so the old records can be restored if Namecheap doesn't keep them.
+
+## Release check (every shell or widget release)
+On https://boogoo.media at phone size, for every row in the `widgets` table:
+1. Installed copies show "new version · Reload"; Reload brings up the new version.
+2. The widget appears on Home and in Tools and opens from both.
+3. Native widgets work (Question of the day: question, answers, past list, voting when signed in).
+4. Frame widgets: the frame source is `https://<id>.boogoo.media/?lang=<lang>`, the page renders (not blocked by frame-ancestors), the Home button returns home, and the dial is hidden.
+5. The language follows the shell (switch ky/ru/en in Мен → Жөндөөлөр); widgets that support bridge v1 switch live.
+6. No console errors. Report problems to the session that owns the widget.
