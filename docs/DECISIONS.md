@@ -6,6 +6,7 @@ Status: **Decided** · **Proposed** (rec in bold, awaiting Eldar) · **Supersede
 
 | ID | Date | Decision | Status | Choice | Rationale | Reversibility |
 |---|---|---|---|---|---|---|
+| D-018 | 2026-12-04 | What the MVP is (review S1) | **Decided** | **The share loop first** (finish → result → share → friend plays → return), with the social core (profiles, invitations, friends) built as the loop's mechanics. Feed, forum, messages = phase 3 | The PRD thesis must hold before a social network has anyone in it | Medium |
 | D-017 | 2026-12-03 | Minimum age | **Decided** | **No age limit for now**, until a requirement comes from outside. Supersedes D-013 | Eldar's call; birth date is stored, so a limit can be switched on later without asking anyone again | Easy |
 | D-016 | 2026-11-05 | Data hosting region | **Proposed** | EU managed cloud · KG-local · hybrid (PII local) → **EU managed**, pending KG legal review | Managed, low ops; reverse only if KG law requires localization | **Hard** — Supabase region is fixed at project creation |
 | D-015b | 2026-11-05 | Sandbox domain name (code-app iframe origin) | **Proposed** | Ideas: `boogoo.app` · `boogoo-sandbox.com` · `bgapps.net` · `boogoo-apps.media` | Must be a separate *registrable* domain (not a subdomain) for cookie/storage isolation | Medium |
@@ -25,7 +26,7 @@ Status: **Decided** · **Proposed** (rec in bold, awaiting Eldar) · **Supersede
 
 Also settled (not numbered): kids interface removed entirely; coming-soon page uses Namecheap DNS → Vercel for now (Cloudflare DNS optional later).
 
-Numbering: next new decision = **D-018**. Other places where the build differs from this log are listed in PLAN.md section 11. Decisions proposed and waiting for Eldar: docs/reviews/REVIEW-2026-12-04.md, section 8 (S1–P1). (D-008/D-009 unused.)
+Numbering: next new decision = **D-019**. Other places where the build differs from this log are listed in PLAN.md section 11. Decisions proposed and waiting for Eldar: docs/reviews/REVIEW-2026-12-04.md, section 8 (S1–P1). (D-008/D-009 unused.)
 
 ## Knock-on effects of decided items
 
