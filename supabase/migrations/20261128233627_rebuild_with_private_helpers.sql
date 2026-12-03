@@ -1,5 +1,7 @@
 -- boogoo.media: core schema (profiles, ranked roles) + Question of the day.
--- Run once on a fresh Supabase project (SQL Editor, nothing highlighted).
+-- Live migration 20261128233627. It replaced the first two live migrations (20261128233442 core_roles_qotd,
+-- 20261128233457 seed_sample_polls), which had the same tables without the private helper schema.
+-- Every database change is a new file in this folder, applied in order; never edit an applied file.
 -- Every rule that matters is enforced here, not in the app.
 
 create extension if not exists pgcrypto with schema extensions;

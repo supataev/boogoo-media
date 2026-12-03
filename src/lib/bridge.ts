@@ -11,6 +11,7 @@
 import { effect, signal } from '@preact/signals'
 import { bus, type BusResult } from './bus'
 import { lang, type Lang } from './i18n'
+import { track, WIDGET_EVENTS, type EventName } from './track'
 
 export const BRIDGE_VERSION = 2
 export type WidgetContext = { type: 'boogoo:context'; v: number; lang: Lang; theme: 'dark' | 'light'; widget: string }
@@ -61,6 +62,14 @@ export function connectFrame(frame: HTMLIFrameElement, src: string, widget: stri
         const params: Record<string, string> = {}
         if (m.params && typeof m.params === 'object') for (const [k, v] of Object.entries(m.params)) params[k] = str(v, 500)
         ack(bus.open(widget, str(m.widget, 40), str(m.path), params))
+        break
+      }
+      case 'boogoo:track': {
+        // Widgets are measured like the shell: only the PRD's widget events, app_id stamped here.
+        const name = str(m.name, 40)
+        if (!WIDGET_EVENTS.has(name)) { ack({ ok: false, error: 'not-a-widget-event' }); break }
+        track(name as EventName, m.props && typeof m.props === 'object' ? m.props : {}, { app_id: widget, app_version: runtimeVersions.value[widget] })
+        ack({ ok: true })
         break
       }
       case 'boogoo:notify':

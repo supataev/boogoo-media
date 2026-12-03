@@ -136,3 +136,27 @@ set role authenticated; select set_config('request.jwt.claim.sub', '11111111-111
 do $$ begin update widgets set events = '{"emits": ["qotd.voted"], "consumes": ["qotd.*"]}' where id = 'mandelbrot'; if found then raise notice 'FAIL power user changed events'; else raise notice 'PASS power user cannot change events'; end if;
 exception when others then raise notice 'PASS power user cannot change events (%)', sqlerrm; end $$;
 reset role;
+
+-- ---------- analytics events ----------
+set role anon; select set_config('request.jwt.claim.sub', '', false);
+insert into events (name, anon_id, session_id, locale, props) values ('session_started', gen_random_uuid(), gen_random_uuid(), 'ky', '{"source":"direct"}');
+select 'PASS anon can record an event';
+select case when count(*) = 0 then 'PASS anon cannot read events' else 'FAIL anon reads events' end from events;
+do $$ begin insert into events (name, anon_id, session_id, user_id) values ('x_y', gen_random_uuid(), gen_random_uuid(), '11111111-1111-1111-1111-111111111111'); raise notice 'FAIL event attributed to someone else';
+exception when others then raise notice 'PASS cannot attribute an event to another user (%)', sqlerrm; end $$;
+do $$ begin insert into events (name, anon_id, session_id, props) values ('big', gen_random_uuid(), gen_random_uuid(), jsonb_build_object('x', repeat('a', 5000))); raise notice 'FAIL oversized props accepted';
+exception when others then raise notice 'PASS props are size-limited (%)', sqlerrm; end $$;
+do $$ begin insert into events (name, anon_id, session_id) values ('Bad Name', gen_random_uuid(), gen_random_uuid()); raise notice 'FAIL bad event name accepted';
+exception when others then raise notice 'PASS event names are validated (%)', sqlerrm; end $$;
+reset role;
+set role authenticated; select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into events (name, anon_id, session_id) values ('app_completed', gen_random_uuid(), gen_random_uuid());
+select case when (select user_id from events where name = 'app_completed' order by id desc limit 1) is null
+  then 'PASS signed-in user can record (user_id filled by the server, hidden from them)' else 'FAIL user sees events' end;
+select case when count(*) = 0 then 'PASS non-admin cannot read events' else 'FAIL non-admin reads events' end from events;
+reset role;
+select case when (select user_id from events where name = 'app_completed' order by id desc limit 1) = '11111111-1111-1111-1111-111111111111'
+  then 'PASS server filled user_id from the sign-in' else 'FAIL user_id not filled' end;
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select case when count(*) >= 2 then 'PASS admin can read events' else 'FAIL admin read' end from events;
+reset role;

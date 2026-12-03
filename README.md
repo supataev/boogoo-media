@@ -1,56 +1,28 @@
 # boogoo.media
 
-An installable web app (PWA) that works like a small "OS" for community widgets. The plan and the decisions behind it are in [PLAN.md](PLAN.md).
+BOOGOO MEDIA PLATFORM: an installable web app (PWA) for Kyrgyzstan in Kyrgyz, Russian and English. **Start with `CLAUDE.md`, then `docs/STATE.md`.**
 
-## Run locally
+## Run
 ```bash
 npm install
-npm run dev        # http://localhost:5173 (demo mode: no backend needed)
-npm run build      # type-check + production build into dist/
+npm run dev                          # http://localhost:5173 (uses .env.local → live Supabase; without it, demo mode)
+npm run build && npm run preview:cf  # production build under Cloudflare's server, :8788
+supabase/test/run.sh                 # database rules: all migrations + seed on local Postgres 17, attack tests
+node scripts/brand.mjs               # regenerate every brand asset
 ```
-Without `.env.local`, the app runs in **demo mode**: sign-in and votes are kept in this browser only, with the same rules as the database. On the demo sign-in screen, the email code is shown on screen.
+Deploy: push to `main`; Cloudflare builds and serves it at https://boogoo.media. Release check: `docs/../DEPLOY.md`.
 
 ## Layout
 ```
-src/shell/          launcher, top bar, sign-in and account sheets, widget hosts, install hint
-src/widgets/        one folder per widget + index.ts (the list)
-src/lib/backend/    Backend interface: supabase.ts (real) and demo.ts (in-browser)
-supabase/           schema.sql (tables, RLS, functions), seed.sql, test/run.sh (rule tests on local Postgres)
-public/apps/        frame widgets (static pages), e.g. mandelbrot/ (copied, never edited)
+src/shell/          dial, spaces (Home, Tools, Sky, Me), search, sign-in, widget hosts, toasts
+src/widgets/        built-in widgets + registry loader + update announcements
+src/lib/            backend (Supabase / demo), bus + bridge (widget contract), track (analytics), i18n, router
+src/brand/          generated brand paths + mark/wordmark components
+supabase/           migrations (matches live), seed, rule tests
+templates/widget/   starting point for an independent widget site
+docs/               STATE, DECISIONS, reviews, widget contract, brand, handoff (PRD, SDK contract)
+scripts/brand.mjs   builds all brand assets from the brand sheet's construction specs
 ```
 
-## Add a widget
-1. Create `src/widgets/<id>/manifest.ts` (see `src/widgets/types.ts`).
-   - `kind: 'native'` + `load: () => import('./Widget')` for a Preact screen inside the shell (route `/w/<id>/…`).
-   - `kind: 'frame'` + `src: '/apps/<id>/index.html'` for a self-contained page; the shell adds a draggable Home button.
-   - Optional `card` for a live card on the home screen.
-2. Add it to the list in `src/widgets/index.ts`.
-
-## Mandelbrot explorer
-Its own site: `supataev/fractol`, branch `explorer`, is deployed by Cloudflare (Worker `boogoo-mandelbrot`) to https://mandelbrot.boogoo.media/. The `widgets` table row `mandelbrot` points there. Pushes to `explorer` reach users the next time they open it; BooGoo isn't involved. The Mandelbrot Set session develops it.
-
-## Database rules
-```bash
-supabase/test/run.sh     # needs brew postgresql@17; runs 35 checks (votes, results, roles)
-```
-
-## Supabase project
-Project `boogoo` (ref `zsltcfkadveysjqcenpu`, region eu-central-1 Frankfurt, FABAO org, free plan). Created 2026-11-29. Live schema = `supabase/schema.sql` + sample polls from `seed.sql`. Helper functions live in the `private` schema, which the API does not expose. The app reads `VITE_SUPABASE_*` from `.env.local` (gitignored). Delete that file to go back to demo mode.
-
-## Still to do in the Supabase dashboard (Eldar)
-1. **Authentication → URL Configuration:** Site URL `http://localhost:5173` for now (later `https://boogoo.media`). Redirect URLs: `http://localhost:5173/auth/callback`, later also `https://boogoo.media/auth/callback`.
-2. **Email codes (later, with the domain):** Supabase only lets you edit email templates after custom SMTP is set up. Plan: Resend (free tier) + DNS records on boogoo.media (needs Eldar's yes). Then put `{{ .Token }}` in the **Magic Link** and **Confirm signup** templates and set `VITE_EMAIL_CODES=on`. Until then the app offers Google only: the built-in mailer sends a link, and on iPhone that opens Safari instead of the home-screen app.
-3. **Google:** Google Cloud Console → APIs & Services → OAuth consent screen (External, app name BooGoo), then Credentials → Create OAuth client → Web application. Authorized JavaScript origins: `http://localhost:5173` (later `https://boogoo.media`). Authorized redirect URI: `https://zsltcfkadveysjqcenpu.supabase.co/auth/v1/callback`. Paste the client ID and secret into Supabase → Authentication → Providers → Google, and turn it on.
-4. **Owner:** after your first sign-in, run in the SQL Editor (nothing highlighted):
-   ```sql
-   insert into public.user_roles (user_id, role)
-   select id, 'owner' from auth.users where email = 'YOUR-EMAIL'
-   on conflict (user_id) do update set role = 'owner';
-   ```
-   Check it: `select u.email, r.role from public.user_roles r join auth.users u on u.id = r.user_id;`
-
-## Going live (each step needs Eldar's yes)
-1. **Hosting:** Cloudflare Pages, build `npm run build`, output `dist`, env vars as in `.env.local`. `_headers` and `_redirects` are in `public/`.
-2. **Domain:** add `boogoo.media` to the Pages project, add it to the Supabase and Google URLs above, then test on the iPhone: Add to Home Screen → sign in with Google → vote.
-3. **Email:** custom SMTP for sign-in codes.
-4. **Apple (later):** Apple Developer account → Services ID + key → Supabase Apple provider → `VITE_APPLE_SIGN_IN=on`.
+## Widgets
+Built-in: `src/widgets/<id>/manifest.ts` + a row in the `widgets` table. Independent: copy `templates/widget/` into its own repo, deploy as a Cloudflare Worker on `<id>.boogoo.media`, add a row. Contract: `docs/widget-contract.md`.

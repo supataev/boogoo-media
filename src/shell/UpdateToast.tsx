@@ -27,7 +27,8 @@ const update = registerSW({
     setInterval(check, CHECK_EVERY_MS)
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check() })
     addEventListener('online', check)
-    ;(window as any).__bgCheckForUpdate = () => { last = 0; return check() } // for testing
+    // Release checks call this on the live site to see the update notice without waiting.
+    ;(window as any).__bgCheckForUpdate = () => { last = 0; return check() }
   },
 })
 

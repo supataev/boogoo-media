@@ -1,6 +1,8 @@
 import { signal } from '@preact/signals'
 import { backend, user, type Poll, type Result } from '../../lib/backend'
 import { bus } from '../../lib/bus'
+import { track } from '../../lib/track'
+import manifest from './manifest'
 
 export const PAGE = 15
 export const feed = signal<Poll[] | null>(null)
@@ -35,6 +37,7 @@ export async function vote(poll: Poll, optionId: number) {
   try {
     await backend.vote(poll.id, optionId)
     bus.emit('qotd', 'qotd.voted', { pollId: poll.id }) // no answer content: other widgets only learn that a vote happened
+    track('app_completed', { poll_id: poll.id, kind: poll.kind }, { app_id: 'qotd', app_version: manifest.version })
   } catch (e) {
     if ((e as Error).message !== 'already-voted') throw e // already voted elsewhere: just show the results
   }

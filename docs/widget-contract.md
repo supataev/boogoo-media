@@ -35,6 +35,7 @@ Always to `window.parent` with target origin `https://boogoo.media`; only accept
 | `boogoo:subscribe` `{ events: [...] }` | Receive these events while open (only approved ones are delivered) |
 | `boogoo:open` `{ widget, path?, params? }` | Open another widget (BooGoo navigates; params arrive in its URL as `?p.<key>=`) |
 | `boogoo:notify` `{ badge?: number, text?: {ky,ru,en} }` | Put a badge on this widget's tile; the text shows as a toast when the person is elsewhere in BooGoo |
+| `boogoo:track` `{ name, props? }` | Analytics, so every widget is measured like the shell. Only `app_progress`, `app_completed`, `app_abandoned`, `result_viewed`, `share_clicked`, `share_completed`, `error`; the shell stamps `app_id` and version. No personal data in `props` (max 20 keys, strings ≤ 200 chars) |
 
 | Shell → widget | Meaning |
 |---|---|

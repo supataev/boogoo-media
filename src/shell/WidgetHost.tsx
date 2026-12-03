@@ -2,7 +2,8 @@ import { lazy, Suspense } from 'preact/compat'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { connectFrame, widgetUrl } from '../lib/bridge'
 import { clearBadge } from '../lib/bus'
-import { markSeen } from '../widgets/updates'
+import { infos, markSeen } from '../widgets/updates'
+import { track } from '../lib/track'
 import { loc, t } from '../lib/i18n'
 import { navigate } from '../lib/router'
 import type { FrameWidget, NativeWidget } from '../widgets/types'
@@ -11,7 +12,7 @@ import { TopBar } from './TopBar'
 const cache = new Map<string, ReturnType<typeof lazy>>()
 
 export function NativeHost({ w, subpath }: { w: NativeWidget; subpath: string }) {
-  useEffect(() => { clearBadge(w.id); markSeen(w.id) }, [w.id])
+  useEffect(() => { clearBadge(w.id); markSeen(w.id); track('app_viewed', {}, { app_id: w.id, app_version: infos.value[w.id]?.version }) }, [w.id])
   const C = useMemo(() => { if (!cache.has(w.id)) cache.set(w.id, lazy(w.load)); return cache.get(w.id)! }, [w.id]) as any
   return (
     <div class="screen">
@@ -39,7 +40,7 @@ export function FrameHost({ w, subpath = '' }: { w: FrameWidget; subpath?: strin
   }, [w.src, subpath])
   const frameRef = useRef<HTMLIFrameElement>(null)
   useEffect(() => connectFrame(frameRef.current!, src, w.id), [src, w.id])
-  useEffect(() => { clearBadge(w.id); markSeen(w.id) }, [w.id])
+  useEffect(() => { clearBadge(w.id); markSeen(w.id); track('app_viewed', {}, { app_id: w.id, app_version: infos.value[w.id]?.version }) }, [w.id])
   const saved = JSON.parse(localStorage.getItem('home-btn-pos') || 'null') as { x: number; y: number } | null
   const [pos, setPos] = useState(saved ?? { x: 0.5, y: 0 })
   const drag = useRef<{ dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null)
