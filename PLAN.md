@@ -183,7 +183,7 @@ After the first sign-in: the name from Google is shown prefilled to confirm or e
 The `boogoo-handoff.zip` decisions log (D-001…D-016) predates this build. Where they differ, Eldar's later instructions were followed:
 | Earlier | Now | Note |
 |---|---|---|
-| D-013 minimum age 18+ | No age limit for now (Eldar, 3 Dec) | Add a D-017 row superseding D-013, or bring 18+ back. Birth date is stored, so either is a switch. |
+| D-013 minimum age 18+ | No age limit for now | **Settled 3 Dec: D-017 supersedes D-013** (docs/DECISIONS.md) |
 | D-010 Next.js + Vercel + PostHog | Vite/Preact + Cloudflare Workers + Supabase (agreed 29 Nov) | Analytics (D-014) still open |
 | D-011 code apps in `sandbox="allow-scripts"` iframes on a separate registrable domain | Widgets on `<id>.boogoo.media` subdomains | Fine for our own widgets (separate origins, no shared storage). For third-party code apps, adopt a separate sandbox domain (D-015b) before opening the platform. |
 | D-001 ky + ru at launch, en later | ky + ru + en | — |
