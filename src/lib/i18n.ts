@@ -119,6 +119,10 @@ const dict = {
   sky3dUnavailable: { ky: '3D асман бул түзмөктө иштебейт, тизме көрсөтүлдү.', ru: '3D-небо недоступно на этом устройстве, показан список.', en: 'The 3D sky is not available on this device, so here is a list.' },
   mutual: { ky: 'жалпы дос', ru: 'общ. друзей', en: 'mutual' },
   member: { ky: 'мүчө', ru: 'участник', en: 'member' },
+  whatsNew: { ky: 'Жаңылыктар', ru: 'Что нового', en: 'What\'s new' },
+  gotIt: { ky: 'Түшүндүм', ru: 'Понятно', en: 'Got it' },
+  newMark: { ky: 'жаңы', ru: 'новое', en: 'new' },
+  versionShort: { ky: 'версия', ru: 'версия', en: 'version' },
 } satisfies Record<string, Localized>
 
 export type Key = keyof typeof dict

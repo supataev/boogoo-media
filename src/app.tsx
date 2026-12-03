@@ -3,6 +3,7 @@ import { authReady } from './lib/backend'
 import { lang, t } from './lib/i18n'
 import { navigate, path } from './lib/router'
 import { findWidget } from './widgets'
+import { BusToast } from './shell/BusToast'
 import { Dial } from './shell/Dial'
 import { FirstRun } from './shell/FirstRun'
 import { SearchSheet } from './shell/Search'
@@ -23,6 +24,7 @@ export function App() {
       <SearchSheet />
       <SignInSheet />
       <UpdateToast />
+      <BusToast />
       <FirstRun />
     </>
   )
@@ -35,7 +37,7 @@ function Route({ p }: { p: string }) {
   if (m) {
     const w = findWidget(m[1])
     if (w?.kind === 'native') return <NativeHost key={w.id} w={w} subpath={m[2]} />
-    if (w?.kind === 'frame') return <FrameHost key={w.id} w={w} />
+    if (w?.kind === 'frame') return <FrameHost key={w.id} w={w} subpath={m[2]} />
   }
   if (p === '/tools') return <Tools />
   if (p === '/sky') return <Sky />

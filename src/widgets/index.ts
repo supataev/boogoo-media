@@ -22,6 +22,17 @@ export function isAllowedSrc(src: string) {
 
 /** Combine the registry (what to show) with the code (how native widgets work). */
 export function merge(rows: RegistryRow[]): WidgetManifest[] {
+  return [...mergeRows(rows), ...DEV_WIDGETS]
+}
+
+/** Development only: the widget template served from its own port, to test the bridge end to end. */
+const DEV_WIDGETS: WidgetManifest[] = import.meta.env.DEV ? [{
+  id: 'my-widget', kind: 'frame', src: 'http://localhost:8790/', title: { ru: 'Тест-виджет', ky: 'Тест виджет', en: 'Test widget' },
+  subtitle: { ru: 'шаблон, только для разработки', ky: 'үлгү, иштеп чыгуу үчүн гана', en: 'template, development only' },
+  iconPath: GENERIC_ICON, colors: ['#4ccf95', '#6c8cff'], events: { emits: ['my-widget.ping'], consumes: ['qotd.*'] },
+}] : []
+
+function mergeRows(rows: RegistryRow[]): WidgetManifest[] {
   const out: WidgetManifest[] = []
   for (const r of [...rows].sort((a, b) => a.position - b.position)) {
     const code = builtin.find((b) => b.id === r.id)
@@ -31,6 +42,7 @@ export function merge(rows: RegistryRow[]): WidgetManifest[] {
       subtitle: r.subtitle ?? code?.subtitle,
       iconPath: r.icon_path ?? code?.iconPath ?? GENERIC_ICON,
       colors: r.colors ?? code?.colors,
+      events: r.events ?? code?.events,
     }
     if (r.kind === 'native') {
       if (code?.kind === 'native') out.push({ ...code, ...common }) // unknown native ids need a shell update: skip
@@ -47,6 +59,8 @@ function cached(): WidgetManifest[] | null {
     return rows?.length ? merge(rows) : null
   } catch { return null }
 }
+
+if (import.meta.env.DEV) (window as any).__bgBus = () => import('../lib/bus').then((m) => m.bus)
 
 /** What the home screen shows. Starts from the last known list (works offline), then refreshes. */
 export const widgets = signal<WidgetManifest[]>(cached() ?? builtin)

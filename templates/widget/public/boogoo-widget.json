@@ -1,0 +1,12 @@
+{
+  "id": "my-widget",
+  "version": "1.0.0",
+  "bridge": 2,
+  "langs": ["ky", "ru", "en"],
+  "emits": ["my-widget.ping"],
+  "consumes": ["qotd.*"],
+  "changes": [
+    { "version": "1.0.0", "date": "2026-12-03",
+      "notes": { "ky": "Биринчи версия", "ru": "Первая версия", "en": "First version" } }
+  ]
+}

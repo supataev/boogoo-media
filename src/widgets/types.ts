@@ -19,7 +19,14 @@ type Base = {
   /** Optional live card shown on the home screen above the app grid. */
   card?: () => Promise<{ default: ComponentType }>
   hidden?: boolean
+  /** Built-in widgets: their version and change notes (frame widgets publish boogoo-widget.json instead). */
+  version?: string
+  changes?: WidgetChange[]
+  /** What this widget may send and receive on the bus (from the registry; admin-approved). */
+  events?: EventGrant
 }
+export type EventGrant = { emits: string[]; consumes: string[] }
+export type WidgetChange = { version: string; date?: string; notes: Localized }
 export type NativeWidget = Base & { kind: 'native'; load: () => Promise<{ default: ComponentType<{ subpath: string }> }> }
 export type FrameWidget = Base & { kind: 'frame'; src: string }
 export type WidgetManifest = NativeWidget | FrameWidget
@@ -34,4 +41,5 @@ export type RegistryRow = {
   icon_path: string | null
   colors: [string, string]
   position: number
+  events?: EventGrant
 }

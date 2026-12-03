@@ -1,37 +1,77 @@
-// BooGoo widget bridge, v1: how the shell talks to widgets that run on their own site
-// (e.g. https://mandelbrot.boogoo.media/) inside a frame. Messages are plain objects sent
-// with postMessage, always to and from the widget's exact origin.
+// BooGoo widget bridge v2 (docs/widget-contract.md): how the shell talks to frame widgets, the
+// ones on their own site (e.g. https://mandelbrot.boogoo.media/). Plain postMessage objects, only
+// to and from the widget's exact origin. The widget's identity comes from which frame and origin
+// a message arrives on, never from the message itself.
 //
-//   widget → shell  { type: 'boogoo:hello', v: 1 }            "I'm ready, tell me the context"
-//   shell → widget  { type: 'boogoo:context', v: 1, lang, theme }   sent on hello and on every change
+//   widget → shell  boogoo:hello {version?} | boogoo:emit {event,data} | boogoo:subscribe {events}
+//                   boogoo:open {widget,path?,params?} | boogoo:notify {badge?,text?}
+//   shell → widget  boogoo:context {lang,theme,widget} | boogoo:event {event,data,from} | boogoo:ack {re,ok,error?}
 //
-// The widget also gets the language in its address when it opens: ?lang=ky|ru|en.
-// Nothing here gives the widget the user's session; later versions add explicit, permission-checked
-// requests (who is playing, save my data, …) with the same message shape.
-import { effect } from '@preact/signals'
+// v1 widgets (hello + context only) keep working unchanged.
+import { effect, signal } from '@preact/signals'
+import { bus, type BusResult } from './bus'
 import { lang, type Lang } from './i18n'
 
-export const BRIDGE_VERSION = 1
-export type WidgetContext = { type: 'boogoo:context'; v: 1; lang: Lang; theme: 'dark' | 'light' }
+export const BRIDGE_VERSION = 2
+export type WidgetContext = { type: 'boogoo:context'; v: number; lang: Lang; theme: 'dark' | 'light'; widget: string }
 
-const context = (): WidgetContext => ({ type: 'boogoo:context', v: BRIDGE_VERSION, lang: lang.value, theme: 'dark' })
+/** Versions frame widgets reported in their hello this session, e.g. { mandelbrot: '2.0.0' }. */
+export const runtimeVersions = signal<Record<string, string>>({})
 
 /** The frame address with the current language added (keeps any query the widget already uses). */
-export function widgetUrl(src: string) {
+export function widgetUrl(src: string, extra?: URLSearchParams) {
   const u = new URL(src, location.href)
+  extra?.forEach((v, k) => u.searchParams.set(k, v))
   u.searchParams.set('lang', lang.value)
   return u.origin === location.origin ? u.pathname + u.search + u.hash : u.toString()
 }
 
-/** Connect one frame: answer its hello, and push the context again whenever it changes. Returns a disconnect function. */
-export function connectFrame(frame: HTMLIFrameElement, src: string) {
+const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '')
+
+/** Connect one frame widget to the shell. Returns a disconnect function. */
+export function connectFrame(frame: HTMLIFrameElement, src: string, widget: string) {
   const origin = new URL(src, location.href).origin
-  const send = () => frame.contentWindow?.postMessage(context(), origin)
+  const post = (msg: object) => frame.contentWindow?.postMessage({ v: BRIDGE_VERSION, ...msg }, origin)
+  const sendContext = () => post({ type: 'boogoo:context', lang: lang.value, theme: 'dark', widget })
+  const subs: Array<() => void> = []
+
   const onMessage = (e: MessageEvent) => {
     if (e.source !== frame.contentWindow || e.origin !== origin) return
-    if (e.data?.type === 'boogoo:hello') send()
+    const m = e.data
+    if (!m || typeof m !== 'object' || typeof m.type !== 'string' || !m.type.startsWith('boogoo:')) return
+    const ack = (r: BusResult) => { if (m.id !== undefined) post({ type: 'boogoo:ack', re: m.id, ...r }) }
+
+    switch (m.type) {
+      case 'boogoo:hello':
+        if (m.version) runtimeVersions.value = { ...runtimeVersions.value, [widget]: str(m.version, 40) }
+        sendContext()
+        break
+      case 'boogoo:emit':
+        ack(bus.emit(widget, str(m.event, 80), m.data))
+        break
+      case 'boogoo:subscribe': {
+        const events = Array.isArray(m.events) ? m.events.slice(0, 50).map((x: unknown) => str(x, 80)) : []
+        for (const pattern of events) {
+          subs.push(bus.on(widget, pattern, (ev) => post({ type: 'boogoo:event', event: ev.event, data: ev.data, from: ev.from })))
+        }
+        ack({ ok: true })
+        break
+      }
+      case 'boogoo:open': {
+        const params: Record<string, string> = {}
+        if (m.params && typeof m.params === 'object') for (const [k, v] of Object.entries(m.params)) params[k] = str(v, 500)
+        ack(bus.open(widget, str(m.widget, 40), str(m.path), params))
+        break
+      }
+      case 'boogoo:notify':
+        ack(bus.notify(widget, { badge: m.badge, text: m.text && typeof m.text === 'object' ? m.text : undefined }))
+        break
+      default:
+        ack({ ok: false, error: 'unknown-type' })
+    }
   }
+
   addEventListener('message', onMessage)
-  const stop = effect(() => { void lang.value; send() })
-  return () => { removeEventListener('message', onMessage); stop() }
+  const stop = effect(() => { void lang.value; sendContext() })
+  return () => { removeEventListener('message', onMessage); stop(); subs.forEach((u) => u()) }
 }
