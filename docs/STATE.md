@@ -18,7 +18,7 @@ Rewritten at the end of each working session. History lives in git and `docs/rev
 |---|---|
 | Daily question stuck on 30 Nov; questions can only be added with SQL | High (content) |
 | No privacy policy, terms, or KG data-law check (D-016), while Google names and emails are stored | High (legal) |
-| Free Supabase plan (D-021): no backups until Pro; the project pauses after 7 days without activity | Medium now, High once people are invited |
+| Free Supabase plan (D-021): no backups until Pro; a daily GitHub job (`keepalive.yml`) keeps it from pausing | Medium now, High once people are invited |
 | Errors are recorded as `error` events, but nobody looks at them yet (no alerting) | Medium |
 | No app unit tests and no staging; Cloudflare branch previews fail (build log needed) | Medium |
 | Small defects | See review, section 9 |

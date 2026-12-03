@@ -1,0 +1,18 @@
+name: Keep Supabase awake
+# Added at Eldar's request (4 Dec 2026, D-021). The free Supabase plan pauses a project after 7 days
+# without activity; one small public read a day prevents that. Delete this file after moving to Pro.
+on:
+  schedule:
+    - cron: '17 3 * * *'   # 09:17 in Bishkek
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Read one public row
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            'https://zsltcfkadveysjqcenpu.supabase.co/rest/v1/widgets?select=id&limit=1' \
+            -H 'apikey: sb_publishable_GbTKGvfeGaHv7DGxqjEz7w_cRvI5kwb')
+          echo "Supabase answered $code"
+          test "$code" = 200
