@@ -35,6 +35,11 @@ export function createSupabaseBackend(url: string, publishableKey: string): Back
     if (error) throw error
   }
 
+  // Kept current so analytics can send without waiting (see recordEvents).
+  let accessToken: string | undefined
+  sb.auth.getSession().then(({ data }) => { accessToken = data.session?.access_token })
+  sb.auth.onAuthStateChange((_e, s) => { accessToken = s?.access_token })
+
   return {
     mode: 'supabase',
     async currentUser() {
@@ -91,14 +96,14 @@ export function createSupabaseBackend(url: string, publishableKey: string): Back
     },
     async recordEvents(rows, opts) {
       // Plain fetch so it can use keepalive (survives the page closing); the session token lets the
-      // server fill user_id itself. Failures are dropped: analytics must never break the app.
-      const { data } = await sb.auth.getSession()
+      // server fill user_id itself. The request must start synchronously: when the page is closing,
+      // an await before fetch() would never resume. Failures are dropped: analytics never breaks the app.
       await fetch(`${url}/rest/v1/events`, {
         method: 'POST',
         keepalive: !!opts?.keepalive,
         headers: {
           apikey: publishableKey,
-          Authorization: `Bearer ${data.session?.access_token ?? publishableKey}`,
+          Authorization: `Bearer ${accessToken ?? publishableKey}`,
           'Content-Type': 'application/json',
           Prefer: 'return=minimal',
         },
