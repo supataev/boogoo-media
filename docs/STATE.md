@@ -18,7 +18,7 @@ Rewritten at the end of each working session. History lives in git and `docs/rev
 |---|---|
 | Daily question stuck on 30 Nov; questions can only be added with SQL | High (content) |
 | No privacy policy, terms, or KG data-law check (D-016), while Google names and emails are stored | High (legal) |
-| Free Supabase plan: no backups, pauses after a week idle | High (data) |
+| Free Supabase plan (D-021): no backups until Pro; the project pauses after 7 days without activity | Medium now, High once people are invited |
 | Errors are recorded as `error` events, but nobody looks at them yet (no alerting) | Medium |
 | No app unit tests and no staging; Cloudflare branch previews fail (build log needed) | Medium |
 | Small defects | See review, section 9 |
@@ -27,6 +27,6 @@ Rewritten at the end of each working session. History lives in git and `docs/rev
 S1 and S2 are decided (D-018 loop first, D-019 open play). Still open: S3, L1, V1, T1, T2, C1, P1 in `docs/reviews/REVIEW-2026-12-04.md`, section 8. Also: approve the Mandelbrot events (`place-discovered`, `depth-milestone`) and its v2 release (needs a KV namespace in Cloudflare).
 
 ## Next three (per D-018)
-1. Rest of the safety net: privacy and terms drafts (L1), backups (T2), staging, unit tests for bus and i18n. Done: events + track(), CI, migrations folder, no sample people.
+1. Rest of the safety net: privacy and terms drafts (L1), staging, unit tests for bus and i18n. Done: events + track(), CI, migrations folder, no sample people.
 2. The loop: quiz/personality engine, result page with share card and attribution.
 3. Admin: schedule questions and quizzes, KPIs, roles, widget list.
