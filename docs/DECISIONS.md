@@ -25,7 +25,7 @@ Status: **Decided** · **Proposed** (rec in bold, awaiting Eldar) · **Supersede
 
 Also settled (not numbered): kids interface removed entirely; coming-soon page uses Namecheap DNS → Vercel for now (Cloudflare DNS optional later).
 
-Numbering: next new decision = **D-018**. Other places where the build differs from this log are listed in PLAN.md section 11. (D-008/D-009 unused.)
+Numbering: next new decision = **D-018**. Other places where the build differs from this log are listed in PLAN.md section 11. Decisions proposed and waiting for Eldar: docs/reviews/REVIEW-2026-12-04.md, section 8 (S1–P1). (D-008/D-009 unused.)
 
 ## Knock-on effects of decided items
 

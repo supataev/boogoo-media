@@ -1,0 +1,31 @@
+# State of BooGoo · 4 Dec 2026
+
+Rewritten at the end of each working session. History lives in git and `docs/reviews/`.
+
+## Live
+| Thing | Where | Version |
+|---|---|---|
+| Shell (PWA) | https://boogoo.media · Cloudflare Worker `boogoo` · auto-deploy from `main` | shell v2 + brand v2 + widget bus (bridge v2) |
+| Database | Supabase `boogoo` (Frankfurt, free plan, FABAO org) | profiles, roles, polls, votes, widgets (+events); 46 rule checks |
+| Sign-in | Google only | Email codes off (no SMTP); Apple and Telegram not set up |
+| Widgets | Question of the day 1.1.0 (built in) · Mandelbrot 1.0.0 at mandelbrot.boogoo.media | Mandelbrot 2.0.0 (languages, brand, bridge 2) waits for Eldar's approval in its own session |
+| Languages | ky, ru, en | Kyrgyz is machine-drafted, unreviewed |
+
+## Known problems
+| Problem | Severity |
+|---|---|
+| Daily question stuck on 30 Nov; questions can only be added with SQL | High (content) |
+| No privacy policy, terms, or KG data-law check (D-016), while Google names and emails are stored | High (legal) |
+| Free Supabase plan: no backups, pauses after a week idle | High (data) |
+| Асман shows sample people on the live site (labelled) | Medium (trust) |
+| No analytics, no error monitoring | Medium |
+| No CI, no app tests, no staging; Cloudflare branch previews fail | Medium |
+| Small defects | See review, section 9 |
+
+## Waiting for Eldar
+Decisions S1, S2, S3, L1, V1, T1, T2, C1, P1 in `docs/reviews/REVIEW-2026-12-04.md`, section 8. Also: approve the Mandelbrot events (`place-discovered`, `depth-milestone`) and its v2 release (needs a KV namespace in Cloudflare).
+
+## Next three (recommended; depends on S1)
+1. Safety net: hide sample people, `track()` + events table, CI, staging, migrations folder, backups, privacy and terms drafts.
+2. The loop: quiz/personality engine, result page with share card and attribution.
+3. Admin: schedule questions and quizzes, KPIs, roles, widget list.
