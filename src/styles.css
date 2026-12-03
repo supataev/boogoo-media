@@ -337,3 +337,20 @@ h1, h2, h3 { margin: 0; line-height: 1.2; }
 /* legacy launcher-era bits that still appear inside widgets */
 .home-card { background: var(--card); }
 .search-field input::-webkit-search-cancel-button { display: none; }
+
+/* ---------- widget bus: badges, news, toasts ---------- */
+.tile-icon { position: relative; }
+.tile-badge, .tile-new { position: absolute; top: -6px; right: -8px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+  font-size: 11px; font-weight: 800; line-height: 20px; text-align: center; box-shadow: 0 0 0 2px var(--card); }
+.tile-badge { background: var(--accent); color: #fff; }
+.tile-new { background: var(--gold); color: #1a131f; text-transform: uppercase; letter-spacing: .04em; font-size: 9.5px; }
+.whats-new { background: linear-gradient(160deg, #2b2030, var(--card)); border: 1px solid #e3ad5f55; border-radius: var(--r); padding: 14px 16px; display: grid; gap: 8px; }
+.whats-new ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.whats-new p { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+.whats-new .small-btn { justify-self: start; }
+.bus-toast { position: fixed; left: 50%; transform: translateX(-50%); top: calc(12px + var(--safe-t)); z-index: 45; width: min(92vw, 420px);
+  display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 14px 10px 10px; border-radius: 18px; border: 1px solid var(--line);
+  background: #211827f2; color: var(--text); box-shadow: 0 12px 30px #000a; animation: drop .25s cubic-bezier(.2,.8,.2,1);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-size: 14px; }
+.bus-toast .tile-icon { width: 40px; height: 40px; border-radius: 12px; }
+@keyframes drop { from { transform: translate(-50%, -20px); opacity: 0; } }

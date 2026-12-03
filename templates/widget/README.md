@@ -9,14 +9,23 @@ A widget is its own small site: its own repo, its own Cloudflare Worker, its own
 4. Cloudflare → Workers & Pages → Create → Import a repository → this repo → Deploy. The subdomain and certificate are created automatically.
 5. Show it in BooGoo, with no BooGoo deploy (an admin runs this in the Supabase SQL Editor; later in the admin dashboard):
    ```sql
-   insert into public.widgets (id, kind, src, title, subtitle, icon_path, colors, position, min_role)
+   insert into public.widgets (id, kind, src, title, subtitle, icon_path, colors, position, min_role, events)
    values ('my-widget', 'frame', 'https://my-widget.boogoo.media/',
-           '{"ru":"Мой виджет","en":"My widget"}', '{"ru":"Коротко","en":"Short line"}',
+           '{"ky":"Менин виджетим","ru":"Мой виджет","en":"My widget"}', '{"ky":"Кыскача","ru":"Коротко","en":"Short line"}',
            'M4 4h16v16H4z',               -- SVG path data, 24x24, one colour
            '{#6c8cff,#f43f6e}', 50,
-           'power');                       -- 'power' = beta testers only; change to 'user' to launch
+           'power',                        -- 'power' = beta testers only; change to 'user' to launch
+           '{"emits": ["my-widget.ping"], "consumes": ["qotd.*"]}');  -- what it may send and receive
    ```
    To launch: `update public.widgets set min_role = 'user' where id = 'my-widget';` To hide: `set visible = false`.
+
+## Talking to BooGoo and to other widgets (bridge v2)
+The full contract is `docs/widget-contract.md`. In short:
+- **Announce every release** in `public/boogoo-widget.json`: bump `version` and add a line to `changes` (ky/ru/en). BooGoo shows it as "What's new" and runs its widget release check.
+- **Events:** `boogoo:emit` your own `<id>.<event>`; `boogoo:subscribe` to others' events. An admin approves both in the `widgets.events` column; unapproved ones are refused.
+- **Open another widget:** `boogoo:open { widget, path?, params? }`.
+- **Badge or message on your tile:** `boogoo:notify { badge?, text? }`.
+- `public/index.html` shows all of it working.
 
 ## Language (required)
 BooGoo speaks Kyrgyz, Russian and English, and every widget must follow the language the person chose in BooGoo:

@@ -91,7 +91,7 @@ export function createSupabaseBackend(url: string, publishableKey: string): Back
     },
     async widgetRegistry() {
       const { data, error } = await sb.from('widgets')
-        .select('id, kind, src, title, subtitle, icon_path, colors, position').order('position')
+        .select('id, kind, src, title, subtitle, icon_path, colors, position, events').order('position')
       if (error) throw error
       return data as any
     },

@@ -7,3 +7,7 @@
   Cache-Control: no-cache
 /*.html
   Cache-Control: no-cache
+# BooGoo reads this to learn the version and what changed.
+/boogoo-widget.json
+  Access-Control-Allow-Origin: https://boogoo.media
+  Cache-Control: no-cache

@@ -7,6 +7,9 @@ import type { WidgetManifest } from '../../widgets/types'
 import { InstallHint } from '../InstallHint'
 import { bishkekHour, phaseAt, SkyWindow } from '../SkyWindow'
 import { WidgetTile } from './Tools'
+import { findWidget } from '../../widgets'
+import { markSeen, updates } from '../../widgets/updates'
+import { loc } from '../../lib/i18n'
 
 const lazyCards = new Map<string, ComponentType>()
 const cardFor = (id: string, load: NonNullable<WidgetManifest['card']>) => {
@@ -30,6 +33,7 @@ export function Home() {
       </header>
       <main class="content">
         <InstallHint />
+        <WhatsNew />
         {cards.map(({ id, C }) => <Suspense key={id} fallback={<div class="poll skeleton" />}><C /></Suspense>)}
         <h2 class="section-title">{t('yourWidgets')}</h2>
         <ul class="kerege">
@@ -37,5 +41,24 @@ export function Home() {
         </ul>
       </main>
     </div>
+  )
+}
+
+/** Widgets that changed since this person last looked, with their notes in the person's language. */
+function WhatsNew() {
+  const list = updates.value.filter((u) => u.notes.length && findWidget(u.id))
+  if (!list.length) return null
+  return (
+    <section class="whats-new" aria-label={t('whatsNew')}>
+      <h2 class="section-title">{t('whatsNew')}</h2>
+      <ul>
+        {list.map((u) => (
+          <li><b>{loc(findWidget(u.id)!.title)}</b> <small class="muted">{t('versionShort')} {u.version}</small>
+            {u.notes.map((n) => <p>{loc(n.notes)}</p>)}
+          </li>
+        ))}
+      </ul>
+      <button class="ghost small-btn" onClick={() => list.forEach((u) => markSeen(u.id))}>{t('gotIt')}</button>
+    </section>
   )
 }

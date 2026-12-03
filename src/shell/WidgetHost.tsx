@@ -1,6 +1,8 @@
 import { lazy, Suspense } from 'preact/compat'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { connectFrame, widgetUrl } from '../lib/bridge'
+import { clearBadge } from '../lib/bus'
+import { markSeen } from '../widgets/updates'
 import { loc, t } from '../lib/i18n'
 import { navigate } from '../lib/router'
 import type { FrameWidget, NativeWidget } from '../widgets/types'
@@ -9,6 +11,7 @@ import { TopBar } from './TopBar'
 const cache = new Map<string, ReturnType<typeof lazy>>()
 
 export function NativeHost({ w, subpath }: { w: NativeWidget; subpath: string }) {
+  useEffect(() => { clearBadge(w.id); markSeen(w.id) }, [w.id])
   const C = useMemo(() => { if (!cache.has(w.id)) cache.set(w.id, lazy(w.load)); return cache.get(w.id)! }, [w.id]) as any
   return (
     <div class="screen">
@@ -24,11 +27,19 @@ export function NativeHost({ w, subpath }: { w: NativeWidget; subpath: string })
  * A full-screen iframe for self-contained apps, plus a small draggable Home button:
  * a home-screen app has no browser back button, and the framed page doesn't know about the shell.
  */
-export function FrameHost({ w }: { w: FrameWidget }) {
+export function FrameHost({ w, subpath = '' }: { w: FrameWidget; subpath?: string }) {
   // The language goes in the address once; later changes travel over the bridge (no reload, no lost state).
-  const src = useMemo(() => widgetUrl(frameSrc(w.src)), [w.src])
+  // Path and parameters sent by another widget (bus.open) are passed on: /w/<id>/<path>?p.key=…&from=…
+  const src = useMemo(() => {
+    const extra = new URLSearchParams()
+    new URLSearchParams(location.search).forEach((v, k) => { if (k.startsWith('p.') || k === 'from') extra.set(k, v) })
+    const base = new URL(frameSrc(w.src), location.href)
+    if (subpath) base.pathname = base.pathname.replace(/\/?$/, '/') + subpath.replace(/^\/+/, '')
+    return widgetUrl(base.toString(), extra)
+  }, [w.src, subpath])
   const frameRef = useRef<HTMLIFrameElement>(null)
-  useEffect(() => connectFrame(frameRef.current!, src), [src])
+  useEffect(() => connectFrame(frameRef.current!, src, w.id), [src, w.id])
+  useEffect(() => { clearBadge(w.id); markSeen(w.id) }, [w.id])
   const saved = JSON.parse(localStorage.getItem('home-btn-pos') || 'null') as { x: number; y: number } | null
   const [pos, setPos] = useState(saved ?? { x: 0.5, y: 0 })
   const drag = useRef<{ dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null)

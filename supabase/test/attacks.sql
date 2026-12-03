@@ -123,3 +123,16 @@ exception when others then raise notice 'PASS icon must be plain path data (%)',
 update widgets set position = 25 where id = 'mandelbrot';
 select 'PASS admin can reorder widgets';
 reset role;
+
+-- ---------- widget events ----------
+set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select case when (select events from widgets where id = 'qotd') = '{"emits": ["qotd.voted"], "consumes": []}'::jsonb then 'PASS qotd may emit qotd.voted' else 'FAIL qotd events' end;
+do $$ begin update widgets set events = '{"emits": ["Bad Name"], "consumes": []}' where id = 'mandelbrot'; raise notice 'FAIL bad event name accepted';
+exception when others then raise notice 'PASS event names are validated (%)', sqlerrm; end $$;
+update widgets set events = '{"emits": ["mandelbrot.place-saved"], "consumes": ["qotd.*"]}' where id = 'mandelbrot';
+select 'PASS admin can grant events incl. wildcard';
+reset role;
+set role authenticated; select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin update widgets set events = '{"emits": ["qotd.voted"], "consumes": ["qotd.*"]}' where id = 'mandelbrot'; if found then raise notice 'FAIL power user changed events'; else raise notice 'PASS power user cannot change events'; end if;
+exception when others then raise notice 'PASS power user cannot change events (%)', sqlerrm; end $$;
+reset role;
