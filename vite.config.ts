@@ -17,7 +17,7 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
         id: '/',
-        name: 'BooGoo',
+        name: 'BOOGOO MEDIA',
         short_name: 'BooGoo',
         description: 'Вопрос дня, игры и виджеты сообщества · Question of the day, games and community widgets',
         lang: 'ru',
