@@ -155,6 +155,7 @@ This session is the shell, the owner of the core. Widgets plug into it; everythi
 3. **Identity**: KYC later. For now the name comes from the Google account and can be edited. **Profiles are always public.** Required: **first name, last name, age, gender**; everything else is optional.
 4. **Widget data is private by default**; the user chooses to share it with friends or everyone.
 5. **Languages: Russian, Kyrgyz, English.** Kyrgyz needs proofreading by a native speaker.
+6. **No minimum age for now**, until a requirement comes from outside. The birth date is stored, so a limit can be switched on later without asking anyone again.
 
 ### Data model (draft)
 | Table | Purpose |
