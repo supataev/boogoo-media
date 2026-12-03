@@ -2,6 +2,8 @@
 
 Agreed with Eldar: the stack as proposed; Google + email code now, Apple later; demo mode until the Supabase project is approved; Russian + English.
 
+**Name:** BooGoo, long name **BOOGOO MEDIA PLATFORM**, after the Bugu tribe of the Kyrgyz people. Ambition: a major social media platform (Eldar, 2026-12-03).
+
 Goal: an installable web app (PWA) that people add to their phone's home screen and use full screen, a small "OS" that hosts widgets. v1 has the launcher, sign-in, "Question of the day", and the Mandelbrot explorer. Next: an Issyk-Kul exploration game, and later a forum.
 
 ## 1. Stack
