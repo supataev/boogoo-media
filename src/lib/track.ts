@@ -50,7 +50,7 @@ function touchSession() {
   if (!session || now - session.last > SESSION_IDLE_MS) {
     session = { id: uuid(), last: now }
     localStorage.setItem('bg-session', JSON.stringify(session))
-    enqueue('session_started', { entry_path: location.pathname, referrer: document.referrer ? new URL(document.referrer).origin : '', source: source() })
+    enqueue('session_started', { entry_path: location.pathname, referrer: document.referrer && !document.referrer.startsWith(location.origin) ? new URL(document.referrer).origin : '', source: source() })
   }
   session.last = now
   localStorage.setItem('bg-session', JSON.stringify(session))
