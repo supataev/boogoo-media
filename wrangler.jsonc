@@ -12,7 +12,7 @@
     "directory": "./dist",
     // Unknown paths (/w/qotd, /auth/callback, …) get index.html; the app's router takes over.
     "not_found_handling": "single-page-application",
-    // /apps/mandelbrot/index.html -> /apps/mandelbrot/ (same as Pages "pretty URLs")
+    // /dir/index.html -> /dir/ (same as Pages "pretty URLs")
     "html_handling": "auto-trailing-slash"
   }
 }

@@ -1,12 +1,12 @@
 import type { WidgetManifest } from '../types'
 
-// The explorer is a self-contained static page, copied unchanged from supataev/fractol (branch `explorer`)
-// by scripts/sync-explorer.mjs into public/apps/mandelbrot/index.html. Do not edit that file here.
+// The explorer is its own site: supataev/fractol (branch `explorer`) deploys it to
+// https://mandelbrot.boogoo.media/ (Cloudflare Worker `boogoo-mandelbrot`). Pushes there reach users directly.
+// The live address comes from the widgets table; this is only the fallback.
 export default {
   id: 'mandelbrot',
   kind: 'frame',
-  // Default only: the live address comes from the widgets table (e.g. https://mandelbrot.boogoo.media/).
-  src: '/apps/mandelbrot/',
+  src: 'https://mandelbrot.boogoo.media/',
   title: { ru: 'Мандельброт', en: 'Mandelbrot' },
   subtitle: { ru: 'Бесконечный фрактал', en: 'Infinite fractal' },
   colors: ['#1b1f5e', '#e0458b'],

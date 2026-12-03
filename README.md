@@ -17,7 +17,6 @@ src/widgets/        one folder per widget + index.ts (the list)
 src/lib/backend/    Backend interface: supabase.ts (real) and demo.ts (in-browser)
 supabase/           schema.sql (tables, RLS, functions), seed.sql, test/run.sh (rule tests on local Postgres)
 public/apps/        frame widgets (static pages), e.g. mandelbrot/ (copied, never edited)
-scripts/            sync-explorer.mjs
 ```
 
 ## Add a widget
@@ -28,11 +27,7 @@ scripts/            sync-explorer.mjs
 2. Add it to the list in `src/widgets/index.ts`.
 
 ## Mandelbrot explorer
-Copied byte for byte from `supataev/fractol`, branch `explorer`:
-```bash
-node scripts/sync-explorer.mjs            # or: node scripts/sync-explorer.mjs /path/to/fractol
-```
-It writes `public/apps/mandelbrot/VERSION.txt` with the commit and checksum. Another session develops the explorer, so never edit the copy here.
+Its own site: `supataev/fractol`, branch `explorer`, is deployed by Cloudflare (Worker `boogoo-mandelbrot`) to https://mandelbrot.boogoo.media/. The `widgets` table row `mandelbrot` points there. Pushes to `explorer` reach users the next time they open it; BooGoo isn't involved. The Mandelbrot Set session develops it.
 
 ## Database rules
 ```bash

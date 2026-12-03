@@ -116,7 +116,9 @@ Runs at `http://localhost:5173` with the shell, launcher, both widgets, and Ques
 
 ## 9. Independent widgets (agreed 2026-11-30)
 
-Status: the registry (`widgets` table + shell) is live (1c8020c), and the template is in `templates/widget/`. Mandelbrot's own Worker is waiting for the explorer session to add `wrangler.jsonc` to the fractol repo (request in the shared notes).
+**Done 2026-12-03:** Mandelbrot runs at https://mandelbrot.boogoo.media/ (Worker `boogoo-mandelbrot` from fractol `explorer`, with frame-ancestors limited to BooGoo); the widgets row points there, and BooGoo's copy and sync script are removed.
+
+Earlier status: the registry (`widgets` table + shell) is live (1c8020c), and the template is in `templates/widget/`. Mandelbrot's own Worker is waiting for the explorer session to add `wrangler.jsonc` to the fractol repo (request in the shared notes).
 
 Goal: widgets are built separately (own repo, own session), and every change reaches all users with no work on the shell. Only shell changes need the "A new version is ready" notice, which is built (f02434a).
 
