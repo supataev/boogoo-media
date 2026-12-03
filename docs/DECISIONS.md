@@ -6,6 +6,7 @@ Status: **Decided** · **Proposed** (rec in bold, awaiting Eldar) · **Supersede
 
 | ID | Date | Decision | Status | Choice | Rationale | Reversibility |
 |---|---|---|---|---|---|---|
+| D-020 | 2026-12-04 | Analytics tool (review T1, D-014) | **Decided (reversible default)** | **Own `events` table in Supabase** with the PRD's event names, through one `track()` helper. PostHog EU stays the upgrade path when funnels get complex | Free, private, no new account or vendor; switching later only changes `track()` | Easy |
 | D-019 | 2026-12-04 | Invite-only vs open sharing (review S2) | **Decided** | **Open play**: anyone who opens a link can play and see a result without signing in. An invitation is needed for the social features (profile, friends, later posting). Refines the 3 Dec "invite only at first" | Keeps the viral loop measurable and the membership exclusive | Easy |
 | D-018 | 2026-12-04 | What the MVP is (review S1) | **Decided** | **The share loop first** (finish → result → share → friend plays → return), with the social core (profiles, invitations, friends) built as the loop's mechanics. Feed, forum, messages = phase 3 | The PRD thesis must hold before a social network has anyone in it | Medium |
 | D-017 | 2026-12-03 | Minimum age | **Decided** | **No age limit for now**, until a requirement comes from outside. Supersedes D-013 | Eldar's call; birth date is stored, so a limit can be switched on later without asking anyone again | Easy |
@@ -27,7 +28,7 @@ Status: **Decided** · **Proposed** (rec in bold, awaiting Eldar) · **Supersede
 
 Also settled (not numbered): kids interface removed entirely; coming-soon page uses Namecheap DNS → Vercel for now (Cloudflare DNS optional later).
 
-Numbering: next new decision = **D-020**. Other places where the build differs from this log are listed in PLAN.md section 11. Decisions proposed and waiting for Eldar: docs/reviews/REVIEW-2026-12-04.md, section 8 (S1–P1). (D-008/D-009 unused.)
+Numbering: next new decision = **D-021**. Other places where the build differs from this log are listed in PLAN.md section 11. Decisions proposed and waiting for Eldar: docs/reviews/REVIEW-2026-12-04.md, section 8 (S1–P1). (D-008/D-009 unused.)
 
 ## Knock-on effects of decided items
 
