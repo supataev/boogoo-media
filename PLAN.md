@@ -178,3 +178,14 @@ This session is the shell, the owner of the core. Widgets plug into it; everythi
 
 ### Onboarding
 After the first sign-in: the name from Google is shown prefilled to confirm or edit, then birth date and gender (required) → done. Optional fields can come any time later.
+
+## 11. Earlier decisions (handoff bundle, 30 Nov) vs what was built — for Eldar to settle
+The `boogoo-handoff.zip` decisions log (D-001…D-016) predates this build. Where they differ, Eldar's later instructions were followed:
+| Earlier | Now | Note |
+|---|---|---|
+| D-013 minimum age 18+ | No age limit for now (Eldar, 3 Dec) | Add a D-017 row superseding D-013, or bring 18+ back. Birth date is stored, so either is a switch. |
+| D-010 Next.js + Vercel + PostHog | Vite/Preact + Cloudflare Workers + Supabase (agreed 29 Nov) | Analytics (D-014) still open |
+| D-011 code apps in `sandbox="allow-scripts"` iframes on a separate registrable domain | Widgets on `<id>.boogoo.media` subdomains | Fine for our own widgets (separate origins, no shared storage). For third-party code apps, adopt a separate sandbox domain (D-015b) before opening the platform. |
+| D-001 ky + ru at launch, en later | ky + ru + en | — |
+| D-012 Telegram Login + Google + email | Google now; email codes need SMTP | Telegram Login is worth adding (dominant in KG) |
+| SDK v0 (`init`, `save`/`load`, `submitResult`, `track`, `requestLogin`, pseudonymous app-scoped player id) | Bridge v2 (context, events, open, notify) | Bridge v3 should adopt the SDK v0 calls; the envelope can stay ours. |
