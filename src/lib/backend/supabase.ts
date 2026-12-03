@@ -89,6 +89,22 @@ export function createSupabaseBackend(url: string, publishableKey: string): Back
       if (error) throw error
       return (data as any[]).map((r) => ({ optionId: r.option_id, votes: Number(r.votes) }))
     },
+    async recordEvents(rows, opts) {
+      // Plain fetch so it can use keepalive (survives the page closing); the session token lets the
+      // server fill user_id itself. Failures are dropped: analytics must never break the app.
+      const { data } = await sb.auth.getSession()
+      await fetch(`${url}/rest/v1/events`, {
+        method: 'POST',
+        keepalive: !!opts?.keepalive,
+        headers: {
+          apikey: publishableKey,
+          Authorization: `Bearer ${data.session?.access_token ?? publishableKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify(rows),
+      }).catch(() => {})
+    },
     async widgetRegistry() {
       const { data, error } = await sb.from('widgets')
         .select('id, kind, src, title, subtitle, icon_path, colors, position, events').order('position')

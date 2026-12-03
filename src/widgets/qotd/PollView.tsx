@@ -4,6 +4,7 @@ import { formatDay, loc, t } from '../../lib/i18n'
 import { openSignIn } from '../../shell/SignIn'
 import { ResultChart } from './charts'
 import { loadResults, results, vote } from './store'
+import { track } from '../../lib/track'
 
 /** One poll: the answer buttons if you can still vote, otherwise the results chart. */
 export function PollView({ poll, compact = false }: { poll: Poll; compact?: boolean }) {
@@ -13,6 +14,7 @@ export function PollView({ poll, compact = false }: { poll: Poll; compact?: bool
   const [err, setErr] = useState<string | null>(null)
 
   useEffect(() => { if (canSee && !res) loadResults(poll.id).catch(() => {}) }, [poll.id, canSee, res])
+  useEffect(() => { if (res) track('result_viewed', { poll_id: poll.id, open: poll.isOpen }, { app_id: 'qotd' }) }, [poll.id, !!res])
 
   const choose = async (optionId: number) => {
     if (!user.value) return openSignIn()

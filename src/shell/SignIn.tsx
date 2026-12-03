@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks'
 import { backend } from '../lib/backend'
 import { t } from '../lib/i18n'
 import { Sheet } from './Sheet'
+import { startSignup } from '../lib/track'
 
 const open = signal(false)
 export const openSignIn = () => { open.value = true }
@@ -36,7 +37,7 @@ export function SignInSheet() {
       {step === 'start' ? (
         <>
           <button class="provider google" disabled={busy}
-            onClick={() => run(async () => { await backend.signInWithGoogle(); if (backend.mode === 'demo') done() })}>
+            onClick={() => run(async () => { startSignup('google'); await backend.signInWithGoogle(); if (backend.mode === 'demo') done() })}>
             <GoogleMark /> {t('withGoogle')}
           </button>
           <button class="provider apple" disabled={busy || !APPLE_READY}
@@ -48,7 +49,7 @@ export function SignInSheet() {
           <div class="divider"><span>{t('or')}</span></div>
 
           <form onSubmit={(e) => { e.preventDefault(); run(async () => {
-            const r = await backend.sendEmailCode(email.trim()); setDemoCode(r.demoCode ?? null); setStep('code')
+            startSignup('email'); const r = await backend.sendEmailCode(email.trim()); setDemoCode(r.demoCode ?? null); setStep('code')
           }) }}>
             <label class="field">
               <span>{t('email')}</span>

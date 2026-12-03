@@ -42,4 +42,7 @@ export interface Backend {
 
   /** Rows of the `widgets` table visible to this user; null = no registry (use the built-in list). */
   widgetRegistry(): Promise<import('../../widgets/types').RegistryRow[] | null>
+
+  /** Store analytics events (insert-only). keepalive: also when the page is closing. */
+  recordEvents(rows: object[], opts?: { keepalive?: boolean }): Promise<void>
 }

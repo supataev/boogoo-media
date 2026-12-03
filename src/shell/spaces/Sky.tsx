@@ -4,9 +4,11 @@ import { t } from '../../lib/i18n'
 import type { ScreenPos, SkyNode } from './sky3d'
 
 /**
- * Sample people until the friends core exists (marked as sample data on screen).
+ * Sample people for design work, shown only in development (never on the live site, CLAUDE.md rule 3).
+ * Live: only you, until the friends core exists (roadmap block 3–4).
  * Friend links point to "you"; suggestions link to the friends they share with you.
  */
+const SHOW_SAMPLE = import.meta.env.DEV
 const SAMPLE: SkyNode[] = [
   { id: 'aibek', kind: 'friend', label: 'Айбек', links: ['you'] },
   { id: 'nurai', kind: 'friend', label: 'Нурай', links: ['you'] },
@@ -22,7 +24,7 @@ const SAMPLE: SkyNode[] = [
 /** Асман: your people as a sky. You are Temir Kazyk (the Pole Star) at the centre; friends circle you. */
 export function Sky() {
   const me = user.value?.name.split(' ')[0] || t('you')
-  const nodes: SkyNode[] = [{ id: 'you', kind: 'you', label: me, links: [] }, ...SAMPLE]
+  const nodes: SkyNode[] = [{ id: 'you', kind: 'you', label: me, links: [] }, ...(SHOW_SAMPLE ? SAMPLE : [])]
   const canvas = useRef<HTMLCanvasElement>(null)
   const labels = useRef<Record<string, HTMLSpanElement | null>>({})
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -61,7 +63,7 @@ export function Sky() {
     <div class="space space-sky">
       <header class="space-head">
         <h1>{t('spaceSky')}</h1>
-        <span class="chip-muted">{t('sampleData')}</span>
+        {SHOW_SAMPLE && <span class="chip-muted">{t('sampleData')}</span>}
         <span class="spacer" />
         <div class="segmented small" role="radiogroup">
           <button role="radio" aria-checked={mode === 'sky'} class={mode === 'sky' ? 'on' : ''} disabled={failed} onClick={() => setMode('sky')}>{t('skyView')}</button>
@@ -76,10 +78,12 @@ export function Sky() {
             <span ref={(el) => { labels.current[n.id] = el }} class={`sky-label ${n.kind}`}>{n.label}</span>
           ))}
           <p class="sky-caption">{t('youAreCenter')}</p>
+          {!SHOW_SAMPLE && <p class="sky-empty">{t('skyEmpty')}</p>}
         </div>
       ) : (
         <main class="content">
           {failed && <p class="muted small">{t('sky3dUnavailable')}</p>}
+          {!SHOW_SAMPLE && <p class="muted">{t('skyEmpty')}</p>}
           <h2 class="section-title">{t('friends')}</h2>
           <ul class="people">{nodes.filter((n) => n.kind === 'friend').map((n) => <li><span class="avatar">{n.label[0]}</span>{n.label}</li>)}</ul>
           <h2 class="section-title">{t('mayKnow')}</h2>

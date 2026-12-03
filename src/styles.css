@@ -369,3 +369,5 @@ h1, h2, h3 { margin: 0; line-height: 1.2; }
 .lockup .tagline { color: var(--signal); font-size: 12px; font-weight: 700; letter-spacing: .62em; margin-right: -.62em; }
 .home-brand { position: absolute; z-index: 2; top: calc(12px + var(--safe-t)); left: calc(14px + var(--safe-l)); filter: drop-shadow(0 2px 8px #0009); }
 .space-home { position: relative; }
+
+.sky-empty { position: absolute; left: 0; right: 0; bottom: calc(150px + var(--safe-b)); margin: 0 auto; max-width: 300px; text-align: center; font-size: 14px; color: var(--muted); padding: 0 20px; }

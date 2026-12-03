@@ -123,6 +123,8 @@ const dict = {
   gotIt: { ky: 'Түшүндүм', ru: 'Понятно', en: 'Got it' },
   newMark: { ky: 'жаңы', ru: 'новое', en: 'new' },
   versionShort: { ky: 'версия', ru: 'версия', en: 'version' },
+  // ky: draft
+  skyEmpty: { ky: 'Асманыңыз азырынча бош. Досторуңузду чакыруу мүмкүнчүлүгү жакында келет.', ru: 'Ваше небо пока пустое. Скоро вы сможете приглашать друзей.', en: 'Your sky is empty for now. Inviting friends is coming soon.' },
 } satisfies Record<string, Localized>
 
 export type Key = keyof typeof dict
