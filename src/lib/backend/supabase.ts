@@ -95,19 +95,25 @@ export function createSupabaseBackend(url: string, publishableKey: string): Back
       return (data as any[]).map((r) => ({ optionId: r.option_id, votes: Number(r.votes) }))
     },
     async recordEvents(rows, opts) {
-      // Plain fetch so it can use keepalive (survives the page closing); the session token lets the
-      // server fill user_id itself. The request must start synchronously: when the page is closing,
-      // an await before fetch() would never resume. Failures are dropped: analytics never breaks the app.
+      const body = JSON.stringify(rows)
+      // Page closing: browsers only deliver a beacon (plain text, no custom headers), so it goes to the
+      // track_beacon function with the key in the URL. Those events are recorded without user_id.
+      if (opts?.keepalive && navigator.sendBeacon) {
+        const ok = navigator.sendBeacon(`${url}/rest/v1/rpc/track_beacon?apikey=${encodeURIComponent(publishableKey)}`,
+          new Blob([body], { type: 'text/plain' }))
+        if (ok) return
+      }
+      // Normal case: with the session token, so the server fills user_id itself.
+      // Failures are dropped: analytics must never break the app.
       await fetch(`${url}/rest/v1/events`, {
         method: 'POST',
-        keepalive: !!opts?.keepalive,
         headers: {
           apikey: publishableKey,
           Authorization: `Bearer ${accessToken ?? publishableKey}`,
           'Content-Type': 'application/json',
           Prefer: 'return=minimal',
         },
-        body: JSON.stringify(rows),
+        body,
       }).catch(() => {})
     },
     async widgetRegistry() {

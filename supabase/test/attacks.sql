@@ -160,3 +160,16 @@ select case when (select user_id from events where name = 'app_completed' order 
 set role authenticated; select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
 select case when count(*) >= 2 then 'PASS admin can read events' else 'FAIL admin read' end from events;
 reset role;
+
+-- ---------- analytics beacon ----------
+set role anon; select set_config('request.jwt.claim.sub', '', false);
+select track_beacon(json_build_array(json_build_object('name', 'app_viewed', 'anon_id', gen_random_uuid(), 'session_id', gen_random_uuid(), 'app_id', 'qotd', 'user_id', '11111111-1111-1111-1111-111111111111'))::text);
+reset role;
+select case when (select user_id from events where name = 'app_viewed' order by id desc limit 1) is null
+  then 'PASS beacon records anonymously and ignores user_id in the payload' else 'FAIL beacon set user_id' end;
+set role anon;
+do $$ begin perform track_beacon(repeat('x', 70000)); raise notice 'FAIL oversized beacon accepted';
+exception when others then raise notice 'PASS beacon size is limited (%)', sqlerrm; end $$;
+do $$ begin perform track_beacon(json_build_array(json_build_object('name', 'Bad Name', 'anon_id', gen_random_uuid(), 'session_id', gen_random_uuid()))::text); raise notice 'FAIL beacon bypassed checks';
+exception when others then raise notice 'PASS beacon rows get the same checks (%)', sqlerrm; end $$;
+reset role;
