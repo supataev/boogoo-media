@@ -13,5 +13,5 @@ out=$(psql -X -q -t -A -f "$H/attacks.sql" 2>&1 | grep -E 'PASS|FAIL' | sed 's/^
 echo "$out"
 pass=$(grep -c PASS <<<"$out" || true)
 if grep -q FAIL <<<"$out"; then echo "::error::database rule check failed"; exit 1; fi
-if [ "$pass" -lt 54 ]; then echo "::error::only $pass checks passed (expected 54)"; exit 1; fi
+if [ "$pass" -lt 57 ]; then echo "::error::only $pass checks passed (expected 57)"; exit 1; fi
 echo "all $pass database checks passed"
