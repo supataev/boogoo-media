@@ -144,3 +144,35 @@ Goal: widgets are built separately (own repo, own session), and every change rea
 
 ### Simpler alternative (not recommended)
 Keep copying widgets into the shell repo, with a GitHub Action that syncs and redeploys when a widget repo changes. Every widget change would then show users the "new version" notice, the repos stay coupled, and widgets share the sign-in storage.
+
+## 10. The user-centred core (decisions 2026-12-03; design specs to follow)
+
+This session is the shell, the owner of the core. Widgets plug into it; everything a user creates in any widget belongs to that user.
+
+### Decisions by Eldar
+1. **Friends and follows**: both. Friends are mutual (request → accept); follows are one-way. If two people aren't friends but share friends, BooGoo **suggests friendship** ("3 mutual friends").
+2. **Invite only at first.** Joining through someone's invitation makes you that person's **friend automatically**.
+3. **Identity**: KYC later. For now the name comes from the Google account and can be edited. **Profiles are always public.** Required: **first name, last name, age, gender**; everything else is optional.
+4. **Widget data is private by default**; the user chooses to share it with friends or everyone.
+5. **Languages: Russian, Kyrgyz, English.** Kyrgyz needs proofreading by a native speaker.
+
+### Data model (draft)
+| Table | Purpose |
+|---|---|
+| `profiles` | first_name, last_name, **birth_date** (age is calculated; it stays correct every year), gender, handle (unique, optional at first), avatar, bio and other optional fields, locale, `member_since` (null = signed in but not admitted yet) |
+| `invitations` | code, inviter, created_at, expires_at, max_uses, uses. A personal link + QR per user. |
+| `invite_redemptions` | who joined with which invitation, when (the private "who invited whom" tree) |
+| `friendships` | one row per pair (a < b), status pending/accepted, requested_by, timestamps |
+| `follows` | follower → followee |
+| `blocks` | blocker → blocked; hides people from each other everywhere, including suggestions |
+| `friend_suggestions()` | function: friends of friends who aren't friends, blocked or pending, ranked by mutual-friend count |
+| `widget_data` | user × widget × key → jsonb value, visibility private/friends/public (default private) |
+| `activity` | append-only "user did X in widget Y", for feeds, achievements and "on this day" later |
+
+### Invite only, done safely
+- Anyone can sign in with Google, but a new account is **not a member** until it redeems an invitation. RLS lets only members vote, post or befriend. The owner and admins are members already.
+- The invitation is **claimed on the server** (the invite page has the person sign in, then redeems it), so the iPhone trap (Safari and the home-screen app keep separate storage) can't lose it. There's an "Enter invite code" field in the app as a backup.
+- Redeeming creates the friendship with the inviter in the same transaction.
+
+### Onboarding
+After the first sign-in: the name from Google is shown prefilled to confirm or edit, then birth date and gender (required) → done. Optional fields can come any time later.
