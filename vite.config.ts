@@ -43,8 +43,14 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // Frame widgets update on their own schedule: never freeze them in the precache.
         // Online: always the latest copy. Offline: the last copy seen.
-        globIgnores: ['apps/**'],
+        // The 3D sky is big and optional: cache it the first time someone opens Асман, not at install.
+        globIgnores: ['apps/**', 'assets/sky3d-*'],
         runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/'),
+            handler: 'CacheFirst', // file names change with every build, so a cached copy is never stale
+            options: { cacheName: 'lazy-assets', expiration: { maxEntries: 40 } },
+          },
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/apps/'),
             handler: 'NetworkFirst',

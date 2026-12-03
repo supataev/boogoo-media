@@ -1,7 +1,8 @@
 import { user } from '../lib/backend'
 import { t } from '../lib/i18n'
 import { goBack } from '../lib/router'
-import { Avatar, openAccount } from './Account'
+import { navigate } from '../lib/router'
+import { Avatar } from './Account'
 import { openSignIn } from './SignIn'
 
 export function TopBar({ title, back }: { title?: string; back?: boolean }) {
@@ -13,9 +14,8 @@ export function TopBar({ title, back }: { title?: string; back?: boolean }) {
       {title && <span class="topbar-title">{title}</span>}
       <span class="spacer" />
       {user.value
-        ? <button class="icon-btn avatar-btn" aria-label={t('account')} onClick={openAccount}><Avatar /></button>
+        ? <button class="icon-btn avatar-btn" aria-label={t('account')} onClick={() => navigate('/me')}><Avatar /></button>
         : <>
-            <button class="icon-btn" aria-label={t('language')} onClick={openAccount}>⚙︎</button>
             <button class="chip" onClick={openSignIn}>{t('signIn')}</button>
           </>}
     </header>

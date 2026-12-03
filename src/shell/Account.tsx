@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals'
 import { backend, user } from '../lib/backend'
-import { lang, setLang, t } from '../lib/i18n'
+import { lang, LANG_NAMES, LANGS, setLang, t } from '../lib/i18n'
 import { Sheet } from './Sheet'
 
 const open = signal(false)
@@ -20,9 +20,9 @@ export function AccountSheet() {
       <div class="field">
         <span>{t('language')}</span>
         <div class="segmented" role="radiogroup">
-          {(['ru', 'en'] as const).map((l) => (
+          {LANGS.map((l) => (
             <button role="radio" aria-checked={lang.value === l} class={lang.value === l ? 'on' : ''} onClick={() => setLang(l)}>
-              {l === 'ru' ? 'Русский' : 'English'}
+              {LANG_NAMES[l]}
             </button>
           ))}
         </div>

@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'preact/compat'
-import { useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { connectFrame, widgetUrl } from '../lib/bridge'
 import { loc, t } from '../lib/i18n'
 import { navigate } from '../lib/router'
 import type { FrameWidget, NativeWidget } from '../widgets/types'
@@ -24,6 +25,10 @@ export function NativeHost({ w, subpath }: { w: NativeWidget; subpath: string })
  * a home-screen app has no browser back button, and the framed page doesn't know about the shell.
  */
 export function FrameHost({ w }: { w: FrameWidget }) {
+  // The language goes in the address once; later changes travel over the bridge (no reload, no lost state).
+  const src = useMemo(() => widgetUrl(frameSrc(w.src)), [w.src])
+  const frameRef = useRef<HTMLIFrameElement>(null)
+  useEffect(() => connectFrame(frameRef.current!, src), [src])
   const saved = JSON.parse(localStorage.getItem('home-btn-pos') || 'null') as { x: number; y: number } | null
   const [pos, setPos] = useState(saved ?? { x: 0.5, y: 0 })
   const drag = useRef<{ dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null)
@@ -47,7 +52,7 @@ export function FrameHost({ w }: { w: FrameWidget }) {
 
   return (
     <div class="frame-screen">
-      <iframe src={frameSrc(w.src)} title={loc(w.title)} allow="fullscreen; accelerometer; gyroscope" />
+      <iframe ref={frameRef} src={src} title={loc(w.title)} allow="fullscreen; accelerometer; gyroscope" />
       <button class="home-btn" aria-label={t('home')}
         style={{ left: `clamp(28px, ${pos.x * 100}%, 100% - 28px)`, top: `clamp(calc(28px + env(safe-area-inset-top)), ${pos.y * 100}%, calc(100% - 28px - env(safe-area-inset-bottom)))` }}
         onPointerDown={onDown as any} onPointerMove={onMove as any} onPointerUp={onUp} onPointerCancel={() => { drag.current = null }}>

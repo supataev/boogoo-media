@@ -22,9 +22,29 @@
   </div>
 </main>
 <script>
-  // Inside BooGoo this page is in a frame; opened directly it is a normal page.
-  document.getElementById('where').textContent =
-    window.top !== window ? 'Running inside BooGoo' : 'Opened directly'
+  // Texts in BooGoo's three languages.
+  const T = {
+    ky: { title: 'Менин виджетим', inside: 'BooGoo ичинде иштеп жатат', direct: 'Түз ачылды' },
+    ru: { title: 'Мой виджет', inside: 'Работает внутри BooGoo', direct: 'Открыт напрямую' },
+    en: { title: 'My widget', inside: 'Running inside BooGoo', direct: 'Opened directly' },
+  }
+  const inBooGoo = window.top !== window
+  let lang = new URLSearchParams(location.search).get('lang') || (navigator.language || 'ky').slice(0, 2)
+  function render() {
+    if (!T[lang]) lang = 'ky'
+    document.documentElement.lang = lang
+    document.querySelector('h1').textContent = T[lang].title
+    document.getElementById('where').textContent = inBooGoo ? T[lang].inside : T[lang].direct
+  }
+  render()
+  // BooGoo bridge v1: ask for the context; BooGoo answers now and whenever the language changes.
+  if (inBooGoo) {
+    addEventListener('message', (e) => {
+      if (e.origin !== 'https://boogoo.media' || e.data?.type !== 'boogoo:context') return
+      lang = e.data.lang; render()
+    })
+    parent.postMessage({ type: 'boogoo:hello', v: 1 }, 'https://boogoo.media')
+  }
 </script>
 </body>
 </html>
