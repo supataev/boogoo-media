@@ -1,5 +1,7 @@
 # Deploy runbook: boogoo.media
 
+**2026-12-11: Instagram OAuth redirect** at `https://boogoo.media/instagram/callback` (Worker route on `boogoo`). `/auth/callback` is still Supabase Google sign-in. The page confirms a code immediately; token exchange stays off until the two Worker secrets below are set. Live only after this commit is on `main` (a push to `main` deploys production).
+
 **2026-12-03 (late): brand v2 live** (c4fb152): mark, wordmark, Night/Bugu Blue/Signal palette, icons, splash, link card, tokens.css. Widget bus + bridge v2 live (191dca7). Release check passed: update notice, Question of the day, Mandelbrot (manifest 1.0.0 read; frame with ?lang; Home button).
 
 **2026-12-03: shell v2 live** (26f942e): tunduk dial, yurt home, people sky (sample data), profile card, ky/ru/en, widget bridge v1. Release check passed for every widget: update notice → Reload; Question of the day (ky texts, past list); Mandelbrot framed from mandelbrot.boogoo.media/?lang=ky with the Home button; 3D sky; no console errors. Branch preview builds still fail at Cloudflare (reason only in the dashboard).
@@ -69,6 +71,31 @@ Safari → `https://boogoo.nomad-web.workers.dev` → Share → Add to Home Scre
 - Supabase → URL Configuration: Site URL `https://boogoo.media`; Redirect URLs add `https://boogoo.media/auth/callback`.
 - Google → Authorized JavaScript origins: add `https://boogoo.media`. On the Branding page: home page `https://boogoo.media` and authorized domain `boogoo.media`.
 - Repeat the iPhone checklist on `https://boogoo.media` (delete the workers.dev icon first).
+
+## Instagram API redirect (Unified Login) [Eldar]
+
+Meta's newer apps use **API setup with Unified login** (Facebook Login for Business, system-user access token). The redirect URL registered there must be exactly:
+
+```
+https://boogoo.media/instagram/callback
+```
+
+Use the apex host, not `www`. Do not register `/auth/callback` for Meta: that path is the Google sign-in return inside the app (`src/app.tsx`). The shell service worker does not answer this Instagram URL; the Worker does. An installed copy from before this release still serves the app shell for it until that copy Reloads once (or use a private window).
+
+The Worker exchanges `code` with `POST https://graph.facebook.com/v27.0/oauth/access_token` (`client_id`, `client_secret`, `redirect_uri`, `code`). The secret is not put in a URL. Nothing is stored: the page shows the token so it can be copied, then it is gone.
+
+Until both secrets exist, the same URL returns 200 and shows the escaped code (and `state`, if Meta sent one) with a Copy button. It does not call Meta.
+
+Set the secrets on the `boogoo` Worker (Cloudflare dashboard → Workers → boogoo → Settings → Variables and Secrets, or from a checkout of `main` while Wrangler is logged into this account):
+
+```bash
+npx wrangler secret put META_APP_ID
+npx wrangler secret put META_APP_SECRET
+```
+
+Each command prompts for the value. They are Worker secrets, not build variables. Do not put them in `wrangler.jsonc`, `.env`, `.env.production`, or a committed `.dev.vars` (`.dev.vars*` is gitignored if you need a local exchange). A secret change applies on the next request; the Worker script itself has to be deployed first. `META_APP_ID` is the Meta app id, not an Instagram app id. `META_APP_SECRET` is the Meta app secret.
+
+Local check without secrets: `npm run build && npm run preview:cf`, then open `http://127.0.0.1:8788/instagram/callback`. Other paths, including `/auth/callback`, still serve the SPA.
 
 ## Later
 - Email codes: Resend account + its DNS records (easy once DNS is on Cloudflare) → Supabase custom SMTP → templates with `{{ .Token }}` → `VITE_EMAIL_CODES=on`.

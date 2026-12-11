@@ -6,6 +6,7 @@ Status: **Decided** · **Proposed** (rec in bold, awaiting Eldar) · **Supersede
 
 | ID | Date | Decision | Status | Choice | Rationale | Reversibility |
 |---|---|---|---|---|---|---|
+| D-022 | 2026-12-11 | Instagram API redirect URL | **Decided** | **`https://boogoo.media/instagram/callback` on the existing shell Worker**, not a new host and not `/auth/callback` (that path stays Supabase Google sign-in). The Worker exchanges the OAuth `code` at `graph.facebook.com/v27.0/oauth/access_token` only when secrets `META_APP_ID` and `META_APP_SECRET` are set; until then it shows the code. The secret never enters the repo, the client bundle, or the HTML. The page is an operator screen in English (not a player surface, so not ky/ru/en). | Eldar asked for Meta's Instagram API with Unified Login (Facebook Login for Business, system-user token). One Worker route keeps the SPA fallback for every other path. | Easy |
 | D-021 | 2026-12-04 | Supabase plan (review T2) | **Decided** | **Stay on the free plan for now; move to Pro later.** Claude recommends upgrading before inviting real users (free has no backups). Eldar approved a daily keep-alive job (`.github/workflows/keepalive.yml`) against pausing; delete it after the move | Eldar's call; no real user data yet beyond Eldar's own account | Easy |
 | D-020 | 2026-12-04 | Analytics tool (review T1, D-014) | **Decided (reversible default)** | **Own `events` table in Supabase** with the PRD's event names, through one `track()` helper. PostHog EU stays the upgrade path when funnels get complex | Free, private, no new account or vendor; switching later only changes `track()` | Easy |
 | D-019 | 2026-12-04 | Invite-only vs open sharing (review S2) | **Decided** | **Open play**: anyone who opens a link can play and see a result without signing in. An invitation is needed for the social features (profile, friends, later posting). Refines the 3 Dec "invite only at first" | Keeps the viral loop measurable and the membership exclusive | Easy |
@@ -29,12 +30,13 @@ Status: **Decided** · **Proposed** (rec in bold, awaiting Eldar) · **Supersede
 
 Also settled (not numbered): kids interface removed entirely; coming-soon page uses Namecheap DNS → Vercel for now (Cloudflare DNS optional later).
 
-Numbering: next new decision = **D-022**. Other places where the build differs from this log are listed in PLAN.md section 11. Decisions proposed and waiting for Eldar: docs/reviews/REVIEW-2026-12-04.md, section 8 (S1–P1). (D-008/D-009 unused.)
+Numbering: next new decision = **D-023**. Other places where the build differs from this log are listed in PLAN.md section 11. Decisions proposed and waiting for Eldar: docs/reviews/REVIEW-2026-12-04.md, section 8 (S1–P1). (D-008/D-009 unused.)
 
 ## Knock-on effects of decided items
 
 | From | Effect | Action |
 |---|---|---|
+| D-022 | Meta must use this exact redirect, and the Worker needs both secrets, before a login returns a token | Register the apex URL in the Unified Login configuration. `npx wrangler secret put` for both names (`DEPLOY.md`). An installed PWA from before this release needs one Reload so the service worker lets this URL through |
 | D-013 18+ | Smaller launch pool; KG is young and teens are heavy quiz/viral users | Marketing + app themes aim at 18–35; no school-targeted channels |
 | D-013 18+ | Telegram/Google login give no age signal | Gate = self-declared DOB/birth year + ToS checkbox; store `birth_year`, `age_verified_at`; log `age_gate_*` with age bucket only |
 | D-010 | D-014 effectively decided (PostHog in stack) | Eldar to confirm |
