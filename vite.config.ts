@@ -39,7 +39,9 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         navigateFallback: '/index.html',
         // Frame apps are their own pages; Supabase auth endpoints must never be served from cache.
-        navigateFallbackDenylist: [/^\/apps\//],
+        // The Instagram redirect must reach the Worker, including Meta's ?code= / ?error= query.
+        // Workbox tests this against pathname + search, so the query is part of the pattern.
+        navigateFallbackDenylist: [/^\/apps\//, /^\/instagram\/callback\/?(?:\?.*)?$/],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // Frame widgets update on their own schedule: never freeze them in the precache.
         // Online: always the latest copy. Offline: the last copy seen.

@@ -13,6 +13,8 @@ jobs:
       - run: npm ci
       - name: Type check
         run: npx tsc -b
+      - name: Instagram callback
+        run: npm test
       - name: Build
         run: npm run build
       - name: No test-only code in the production build
