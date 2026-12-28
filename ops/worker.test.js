@@ -1,0 +1,37 @@
+import worker from './worker.js'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+const origin='https://boogoo.media'
+const get=(path='/admin',token='')=>worker.fetch(new Request(origin+path,{headers:{cookie:'__Host-boogoo_ops='+token}}))
+const post=(path,site=origin)=>worker.fetch(new Request(origin+path,{method:'POST',headers:{origin:site},body:new URLSearchParams({email:'test@example.invalid',password:'dummy'})}))
+test('Private server pages',async t=>{
+ let valid=false
+ const api=t.mock.method(globalThis,'fetch',async(url,init)=>{
+   if(url.includes('/token?')) return Response.json({access_token:'fake'})
+   assert.ok(url.endsWith('/rpc/boogoo_situation'))
+   assert.equal(init.headers.Authorization,'Bearer fake')
+   if(!valid)return new Response(null,{status:403})
+   return Response.json({total:9,at:'2026-12-28T01:00:00Z',feeds:[],news:[{headline:'<b>unsafe</b>',publisher:'Test',language:'ky',published_at:'2026-12-28T00:00:00Z'}]})
+ })
+ for(const path of ['/admin','/admin/']){
+   const r=await get(path)
+   assert.equal(r.status,401)
+   assert.match(r.headers.get('cache-control'),/no-store/)
+   assert.doesNotMatch(await r.text(),/RADAR/)
+ }
+ assert.equal((await post('/admin/login','https://example.invalid')).status,403)
+ assert.equal(api.mock.callCount(),0)
+ assert.equal((await post('/admin/login')).status,401)
+ assert.equal((await get('/admin','fake')).status,401)
+ valid=true
+ const logged=await post('/admin/login')
+ assert.equal(logged.status,303)
+ assert.match(logged.headers.get('set-cookie'),/HttpOnly; SameSite=Strict; Path=\/; Max-Age=1800/)
+ const data=await get('/admin?hours=168&refresh=60','fake')
+ assert.equal(data.headers.get('refresh'),'60')
+ const html=await data.text()
+ assert.match(html,/За 168 ч/)
+ assert.match(html,/&lt;b&gt;unsafe/)
+ assert.doesNotMatch(html,/<b>unsafe/)
+ assert.match((await post('/admin/logout')).headers.get('set-cookie'),/Max-Age=0/)
+})

@@ -42,6 +42,12 @@ export function createSupabaseBackend(url: string, publishableKey: string): Back
 
   return {
     mode: 'supabase',
+    async setPassword(password: string) {
+      const {data,error}=await sb.auth.getUser()
+      if(error || data.user?.id!=='ef208ed4-e419-4f96-8e0c-4c57fed3180a') throw Error()
+      const result=await sb.auth.updateUser({password})
+      if(result.error) throw result.error
+    },
     async currentUser() {
       const { data } = await sb.auth.getSession()
       return toUser(data.session?.user)

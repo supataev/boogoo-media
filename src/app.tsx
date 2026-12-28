@@ -1,3 +1,4 @@
+import { AdminSetup } from './AdminSetup'
 import { useEffect } from 'preact/hooks'
 import { authReady } from './lib/backend'
 import { lang, t } from './lib/i18n'
@@ -16,6 +17,7 @@ import { UpdateToast } from './shell/UpdateToast'
 import { FrameHost, NativeHost } from './shell/WidgetHost'
 
 export function App() {
+  if(path.value==='/setup-admin')return <AdminSetup />
   void lang.value // re-render everything when the language changes
   return (
     <>

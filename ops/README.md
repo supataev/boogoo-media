@@ -1,0 +1,5 @@
+# BooGoo situation room
+Cloudflare runs worker.js first for /admin and /admin/*. The www redirect keeps sign-in on the canonical domain. No service role key. Never put secrets in VITE variables. Run node --test ops/worker.test.js and npm run build before deploying.
+The Supabase-only ops/dashboard.sql migration requires the private RADAR tables, pg_cron and Supabase Auth. It grants only authenticated callers permission to invoke the RPC and checks the owner UUID, password AMR age and live session before returning any rows. It does not let the owner alter collection jobs. The 30-minute session uses an HTTP-only secure cookie without refresh. Display preferences are URL parameters.
+On /setup-admin use the owner's verified Google account. Set a separate BooGoo password, then enter the same email and the new password at /admin. The password belongs to that Supabase account. A Google-only session cannot read the RPC. Sign out when finished.
+To immediately disable data access revoke execute on function public.boogoo_situation() from authenticated. Removing the worker alone does not remove the RPC.

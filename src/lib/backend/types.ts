@@ -24,6 +24,7 @@ export type Result = { optionId: number; votes: number }
 /** Everything the app needs from a backend. Supabase in production, a local fake in demo mode. */
 export interface Backend {
   mode: 'supabase' | 'demo'
+  setPassword?(password: string): Promise<void>
   currentUser(): Promise<User | null>
   onAuthChange(cb: (u: User | null) => void): () => void
   signInWithGoogle(): Promise<void>
