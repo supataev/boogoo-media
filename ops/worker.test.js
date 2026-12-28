@@ -43,3 +43,20 @@ test('Private server pages',async t=>{
  assert.doesNotMatch(html,/<b>unsafe/)
  assert.match((await post('/admin/logout')).headers.get('set-cookie'),/Max-Age=0/)
 })
+
+test('All sections render without embedding untrusted HTML',async t=>{
+ const data={at:'2026-12-28T07:00:00Z',total:3,
+  news:[{headline:'Цены на газ <script>',publisher:'Кабар',language:'ru',published_at:'2026-12-28T06:50:00Z',url:'https://kabar.kg/a'}],
+  feeds:[],brand:{count:1,at:'2026-12-28T01:00:00Z',audit:[{views:10,title:'<script>',url:'javascript:alert(1)'}]}}
+ t.mock.method(globalThis,'fetch',async(url)=>url.includes('bbci.co.uk')?
+ new Response('<item><title>Trade and exports</title><link>https://www.bbc.com/news/example</link><pubDate>Mon, 28 Dec 2026 06:00:00 GMT</pubDate></item>'):Response.json(data))
+ for(const view of ['today','topics','world','channels','feeds','settings']){
+  const r=await get('/admin?view='+view,'fake')
+  assert.equal(r.status,200)
+  const html=await r.text()
+  assert.doesNotMatch(html,/<script>|javascript:alert|undefined/)
+  if(view==='world')assert.match(html,/Trade and exports/)
+  if(view==='channels')assert.match(html,/&lt;script&gt;/)
+ }
+ assert.equal((await post('/admin/report')).status,401)
+})

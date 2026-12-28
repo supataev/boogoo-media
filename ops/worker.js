@@ -1,9 +1,10 @@
+import {room} from './room.js'
 // Only the public client key is used. The RPC independently checks identity, session and password age.
 const api='https://zsltcfkadveysjqcenpu.supabase.co'
 const key='sb_publishable_GbTKGvfeGaHv7DGxqjEz7w_cRvI5kwb'
 const cookie='__Host-boogoo_ops'
 const headers={'content-type':'text/html; charset=utf-8','cache-control':'private, no-store',
-  'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  'content-security-policy':"default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'referrer-policy':'same-origin','x-content-type-options':'nosniff','x-frame-options':'DENY'}
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 function page(body,status=200,extra={}){
@@ -38,27 +39,6 @@ async function post(path,body,token){
  return response
 }
 const snapshot=token=>post('/rest/v1/rpc/boogoo_situation',{},token)
-const date=iso=>iso?new Date(Date.parse(iso)+21600000).toISOString().slice(5,16).replace('T',' · '):'—'
-function dashboard(data,query){
- const choice=(name,list)=>list.find(x=>String(x)===query.get(name))??list[0]
- const hours=choice('hours',[24,168]), limit=choice('stale',[24,12,48]), refresh=choice('refresh',[0,60,300])
- const select=(key,label,items,value)=>`<label>${label}<select name="${key}">${items.map(([n,t])=>`<option value="${n}" ${value===n?'selected':''}>${t}</option>`).join('')}</select></label>`
- const age=t=>(Date.parse(data.at)-Date.parse(t))/3600000
- const feeds=(data.feeds??[]).map(f=>({...f,state:!f.active?'Пауза':!f.last||age(f.last)>.5?'Задержка':f.status!=='ok'?'Ошибка':!f.latest||age(f.latest)>limit?'Нет свежих':'В норме'}))
- const count=feeds.reduce((n,f)=>n+(hours===24?f.day:f.week),0)
- return page(`<header><h1>Ситуационная комната</h1><form method="post" action="/admin/logout"><button>Выйти</button></form></header>
- <p>RADAR · Обновлено ${date(data.at)} · Сеанс до 30 минут</p>
- <div class="stats"><article>В архиве<strong>${Number(data.total)}</strong></article><article>За ${hours} ч<strong>${count}</strong></article>
- <article>В норме<strong>${feeds.filter(f=>f.state==='В норме').length} / ${feeds.filter(f=>f.active).length}</strong></article></div>
- <div class="panel"><form action="/admin" method="get">
- ${select('hours','Период',[[24,'Сутки'],[168,'7 дней']],hours)}
- ${select('stale','Порог давности',[[12,'12 ч'],[24,'24 ч'],[48,'48 ч']],limit)}
- ${select('refresh','Обновление',[[0,'Вручную'],[60,'1 мин'],[300,'5 мин']],refresh)}
- <button>Применить</button></form><p>Настройки меняют только этот вид. Расписание сбора остаётся прежним.</p>
- <table><thead><tr><th>Источник</th><th>Состояние</th><th>Последний опрос</th><th>Публикация</th><th>За ${hours} ч</th></tr></thead><tbody>
- ${feeds.map(f=>`<tr><td>${esc(f.name)} · ${esc(f.lang)}</td><td class="${f.state==='В норме'?'ok':'warn'}">${f.state}</td><td>${date(f.last)}</td><td>${date(f.latest)}</td><td>${Number(hours===24?f.day:f.week)}</td></tr>`).join('')}</tbody></table></div>
- <h2>Последние публикации</h2>${(data.news??[]).filter(a=>age(a.published_at)<=hours).map(a=>`<section><small>${date(a.published_at)} · ${esc(a.publisher)} · ${esc(a.language)}</small><br>${esc(a.headline)}</section>`).join('')||'Нет публикаций за этот период.'}`,200,refresh?{Refresh:String(refresh)}:{})
-}
 export default {async fetch(req,env){
  const u=new URL(req.url),path=u.pathname
  if(path!=='/admin'&&!path.startsWith('/admin/'))return env.ASSETS.fetch(req)
@@ -71,6 +51,17 @@ export default {async fetch(req,env){
      if(path==='/admin/logout'){
        if(token)await post('/auth/v1/logout?scope=local',{},token).catch(()=>null)
        return redirect('')
+     }
+     if(path==='/admin/report'){
+       if(!token)return login()
+       if(!req.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))return page('400',400)
+       const form=await req.formData()
+       const params={network:form.get('network'),period_end:form.get('period_end')}
+       for(const k of ['audience','impressions','actions'])params[k]=form.get(k)||null
+       const r=await post('/rest/v1/rpc/boogoo_record_channel',params,token)
+       if([401,403].includes(r.status))return login('Войдите снова.')
+       if(!r.ok)return page('<p>Проверьте дату и показатели. Импортированные отчёты нельзя перезаписывать.</p><a href="/admin?view=channels">Назад</a>',400)
+       return new Response(null,{status:303,headers:{...headers,Location:'/admin?view=channels&saved=1'}})
      }
      if(path!=='/admin/login'||!req.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))return page('400',400)
      const form=await req.formData()
@@ -88,6 +79,6 @@ export default {async fetch(req,env){
    const r=await snapshot(token)
    if([401,403].includes(r.status))return login('Войдите снова.')
    if(!r.ok)throw Error()
-   return dashboard(await r.json(),u.searchParams)
+   return await room(await r.json(),u.searchParams,page)
  }catch{return page('<p>Панель временно недоступна.</p><a href="/admin">Повторить</a>',503)}
 }}
