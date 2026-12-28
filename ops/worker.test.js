@@ -16,10 +16,17 @@ test('Private server pages',async t=>{
  for(const path of ['/admin','/admin/']){
    const r=await get(path)
    assert.equal(r.status,401)
+   assert.equal(r.headers.get('referrer-policy'),'same-origin')
    assert.match(r.headers.get('cache-control'),/no-store/)
    assert.doesNotMatch(await r.text(),/RADAR/)
  }
  assert.equal((await post('/admin/login','https://example.invalid')).status,403)
+ for(const path of ['/admin/login','/admin/logout']){
+   const blocked=await post(path,'null')
+   assert.equal(blocked.status,403)
+   assert.match(await blocked.text(),/href="\/admin"/)
+   assert.equal((await worker.fetch(new Request(origin+path,{method:'POST'}))).status,403)
+ }
  assert.equal(api.mock.callCount(),0)
  assert.equal((await post('/admin/login')).status,401)
  assert.equal((await get('/admin','fake')).status,401)
@@ -28,6 +35,7 @@ test('Private server pages',async t=>{
  assert.equal(logged.status,303)
  assert.match(logged.headers.get('set-cookie'),/HttpOnly; SameSite=Strict; Path=\/; Max-Age=1800/)
  const data=await get('/admin?hours=168&refresh=60','fake')
+ assert.equal(data.headers.get('referrer-policy'),'same-origin')
  assert.equal(data.headers.get('refresh'),'60')
  const html=await data.text()
  assert.match(html,/За 168 ч/)

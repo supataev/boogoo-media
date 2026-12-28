@@ -4,7 +4,7 @@ const key='sb_publishable_GbTKGvfeGaHv7DGxqjEz7w_cRvI5kwb'
 const cookie='__Host-boogoo_ops'
 const headers={'content-type':'text/html; charset=utf-8','cache-control':'private, no-store',
   'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-  'referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-frame-options':'DENY'}
+  'referrer-policy':'same-origin','x-content-type-options':'nosniff','x-frame-options':'DENY'}
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 function page(body,status=200,extra={}){
  return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -65,7 +65,7 @@ export default {async fetch(req,env){
  const redirect=value=>new Response(null,{status:303,headers:{...headers,Location:'/admin',...session(value)}})
  try{
    if(req.method==='POST'){
-     if(req.headers.get('origin')!==u.origin)return page('403',403)
+     if(req.headers.get('origin')!==u.origin)return page('<p>Не удалось подтвердить источник формы. Откройте страницу входа заново.</p><a href="/admin">Вернуться ко входу</a>',403)
      if(path==='/admin/logout'){
        if(token)await post('/auth/v1/logout?scope=local',{},token).catch(()=>null)
        return redirect('')
