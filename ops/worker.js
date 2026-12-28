@@ -32,8 +32,10 @@ function login(error=''){
  <button>Войти</button></form><p><a href="/setup-admin">Создать пароль через Google</a></p></div>`,401,session(''))
 }
 async function post(path,body,token){
- return fetch(api+path,{method:'POST',redirect:'error',headers:{apikey:key,'Content-Type':'application/json',
+ const response=await fetch(api+path,{method:'POST',redirect:'manual',headers:{apikey:key,'Content-Type':'application/json',
  ...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)})
+ if(response.status>=300 && response.status<400)throw Error('Unexpected upstream redirect')
+ return response
 }
 const snapshot=token=>post('/rest/v1/rpc/boogoo_situation',{},token)
 const date=iso=>iso?new Date(Date.parse(iso)+21600000).toISOString().slice(5,16).replace('T',' · '):'—'

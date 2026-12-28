@@ -11,6 +11,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
+      - name: Test admin session in Node and Workers runtime
+        run: node --test ops/worker.test.js && node_modules/.bin/workerd test ops/runtime.capnp
       - name: Type check
         run: npx tsc -b
       - name: Build
